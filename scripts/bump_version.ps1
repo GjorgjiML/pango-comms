@@ -7,12 +7,16 @@ param(
   [Parameter(Mandatory = $true)]
   [ValidateSet('none', 'patch', 'minor', 'major')]
   [string]$Bump,
-  [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
+  [string]$RepoRoot,
   [string]$ExactVersion
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
+  $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+}
 
 $pubspec = Join-Path $RepoRoot 'pubspec.yaml'
 $raw = Get-Content -LiteralPath $pubspec -Raw
