@@ -1,5 +1,9 @@
 ---
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { INSTALLER_URL, RELEASES_URL, SOURCE_URL } from '../lib/downloads';
+
+const hasHeroShot = existsSync(join(process.cwd(), 'public', 'screenshots', 'review.png'));
 ---
 
 <section class="hero">
@@ -58,65 +62,80 @@ import { INSTALLER_URL, RELEASES_URL, SOURCE_URL } from '../lib/downloads';
       </div>
     </div>
 
-    <div class="hero-visual" aria-hidden="true">
-      <div class="mock-window">
-        <div class="mock-chrome">
-          <span></span><span></span><span></span>
-          <div class="mock-title">Match Review · Haven scrim</div>
-        </div>
-        <div class="mock-body">
-          <aside class="mock-rounds">
-            <div class="mock-label">Rounds</div>
-            <div class="mock-round active">
-              <span>R12</span><span class="score">6–5</span><span class="won">Won</span>
+    <div class="hero-visual">
+      {
+        hasHeroShot ? (
+          <a class="hero-shot" href="#showcase" aria-label="View full-size Pango Comms screenshots">
+            <img
+              src="/screenshots/review.png"
+              alt="Pango Comms Match Review showing a VALORANT Bind VOD, round list, scrubber, and synced team voice transcript"
+              width="1586"
+              height="993"
+              loading="eager"
+              decoding="async"
+            />
+          </a>
+        ) : (
+          <div class="mock-window" aria-hidden="true">
+            <div class="mock-chrome">
+              <span></span><span></span><span></span>
+              <div class="mock-title">Match Review · Haven scrim</div>
             </div>
-            <div class="mock-round">
-              <span>R11</span><span class="score">5–5</span><span class="lost">Lost</span>
-            </div>
-            <div class="mock-round">
-              <span>R10</span><span class="score">5–4</span><span class="won">Won</span>
-            </div>
-            <div class="mock-round">
-              <span>R9</span><span class="score">4–4</span><span class="won">Won</span>
-            </div>
-          </aside>
-          <div class="mock-center">
-            <div class="mock-video">
-              <div class="mock-hud">
-                <span class="ally">6</span>
-                <span class="timer">1:24</span>
-                <span class="enemy">5</span>
+            <div class="mock-body">
+              <aside class="mock-rounds">
+                <div class="mock-label">Rounds</div>
+                <div class="mock-round active">
+                  <span>R12</span><span class="score">6–5</span><span class="won">Won</span>
+                </div>
+                <div class="mock-round">
+                  <span>R11</span><span class="score">5–5</span><span class="lost">Lost</span>
+                </div>
+                <div class="mock-round">
+                  <span>R10</span><span class="score">5–4</span><span class="won">Won</span>
+                </div>
+                <div class="mock-round">
+                  <span>R9</span><span class="score">4–4</span><span class="won">Won</span>
+                </div>
+              </aside>
+              <div class="mock-center">
+                <div class="mock-video">
+                  <div class="mock-hud">
+                    <span class="ally">6</span>
+                    <span class="timer">1:24</span>
+                    <span class="enemy">5</span>
+                  </div>
+                  <div class="mock-scrubber">
+                    <i style="left: 8%"></i>
+                    <i style="left: 18%"></i>
+                    <i style="left: 29%"></i>
+                    <i style="left: 41%"></i>
+                    <i style="left: 52%"></i>
+                    <i class="now" style="left: 61%"></i>
+                    <i style="left: 72%"></i>
+                    <i style="left: 84%"></i>
+                  </div>
+                </div>
+                <div class="mock-focus">
+                  <div class="focus-card"><small>Positions</small><strong>Heaven 4</strong></div>
+                  <div class="focus-card"><small>Abilities</small><strong>Smoke 3</strong></div>
+                  <div class="focus-card"><small>Where to play</small><strong>Default 2</strong></div>
+                  <div class="focus-card"><small>Agent + place</small><strong>Jett A 2</strong></div>
+                </div>
               </div>
-              <div class="mock-scrubber">
-                <i style="left: 8%"></i>
-                <i style="left: 18%"></i>
-                <i style="left: 29%"></i>
-                <i style="left: 41%"></i>
-                <i style="left: 52%"></i>
-                <i class="now" style="left: 61%"></i>
-                <i style="left: 72%"></i>
-                <i style="left: 84%"></i>
-              </div>
-            </div>
-            <div class="mock-focus">
-              <div class="focus-card"><small>Positions</small><strong>Heaven 4</strong></div>
-              <div class="focus-card"><small>Abilities</small><strong>Smoke 3</strong></div>
-              <div class="focus-card"><small>Where to play</small><strong>Default 2</strong></div>
-              <div class="focus-card"><small>Agent + place</small><strong>Jett A 2</strong></div>
+              <aside class="mock-comms">
+                <div class="mock-label">Comms · Round 12</div>
+                <p><em>01:04</em> two B main one lit for 80</p>
+                <p class="dim"><em>01:11</em> smoke CT, I flash</p>
+                <p><em>01:18</em> default A, watch mid</p>
+                <div class="call-score">
+                  <span>Call score</span>
+                  <strong>72</strong>
+                </div>
+              </aside>
             </div>
           </div>
-          <aside class="mock-comms">
-            <div class="mock-label">Comms · Round 12</div>
-            <p><em>01:04</em> two B main one lit for 80</p>
-            <p class="dim"><em>01:11</em> smoke CT, I flash</p>
-            <p><em>01:18</em> default A, watch mid</p>
-            <div class="call-score">
-              <span>Call score</span>
-              <strong>72</strong>
-            </div>
-          </aside>
-        </div>
-      </div>
+        )
+      }
     </div>
   </div>
 </section>
@@ -231,6 +250,32 @@ import { INSTALLER_URL, RELEASES_URL, SOURCE_URL } from '../lib/downloads';
     filter: blur(20px);
     z-index: 0;
     pointer-events: none;
+  }
+
+  .hero-shot {
+    position: relative;
+    z-index: 1;
+    display: block;
+    border-radius: 14px;
+    border: 1px solid var(--border-strong);
+    background: #0c0c10;
+    box-shadow:
+      0 0 0 1px rgba(139, 92, 246, 0.12),
+      0 30px 80px rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+    animation: rise 700ms var(--ease) both;
+    transition: transform 240ms var(--ease), border-color 240ms var(--ease);
+  }
+
+  .hero-shot:hover {
+    transform: translateY(-2px);
+    border-color: rgba(139, 92, 246, 0.45);
+  }
+
+  .hero-shot img {
+    display: block;
+    width: 100%;
+    height: auto;
   }
 
   .mock-window {

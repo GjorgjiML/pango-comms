@@ -27,24 +27,34 @@ const shots = [
     file: 'comms.png',
     title: 'Call score & four focus cards',
     caption:
-      'The Comms view scores each round out of 100 and counts Positions, Abilities, Where to play, and Agent and place from the transcript — then exports a comms PDF.',
+      'The Comms view scores each round out of 100 and counts Positions, Abilities, Where to play, and Agent and place from the transcript — with per-round breakdown and Markdown, JSON, or PDF export.',
   },
 ].map((shot) => ({
   ...shot,
   hasPhoto: existsSync(join(shotsDir, shot.file)),
 }));
+
+const allPhotos = shots.every((shot) => shot.hasPhoto);
 ---
 
 <section class="section showcase" id="showcase">
   <div class="container">
     <div class="section-head">
       <p class="section-eyebrow">Interface</p>
-      <h2 class="section-title">App screenshots &amp; UI previews</h2>
+      <h2 class="section-title">{allPhotos ? 'App screenshots' : 'App screenshots & UI previews'}</h2>
       <p class="section-lead">
-        Faithful previews of the Flutter screens shipping today. Drop real captures into
-        <code class="mono">website/public/screenshots/</code>
-        (<span class="mono">library.png</span>, <span class="mono">review.png</span>,
-        <span class="mono">comms.png</span>) and rebuild to replace these mockups.
+        {
+          allPhotos ? (
+            'Real captures from Pango Comms running on Windows — weekly folder dashboard, match review player, and comms breakdown.'
+          ) : (
+            <>
+              Faithful previews of the Flutter screens shipping today. Drop real captures into{' '}
+              <code class="mono">website/public/screenshots/</code> (
+              <span class="mono">library.png</span>, <span class="mono">review.png</span>,{' '}
+              <span class="mono">comms.png</span>) and rebuild to replace these mockups.
+            </>
+          )
+        }
       </p>
     </div>
 
@@ -52,15 +62,15 @@ const shots = [
       {
         shots.map((shot) => (
           <figure class="shot card" id={`shot-${shot.id}`}>
-            <div class="shot-frame">
+            <div class:list={['shot-frame', { 'shot-frame--photo': shot.hasPhoto }]}>
               {shot.hasPhoto ? (
                 <img
                   class="shot-photo"
                   src={`/screenshots/${shot.file}`}
                   alt={shot.title}
                   loading="lazy"
-                  width="1600"
-                  height="1000"
+                  width="1586"
+                  height="993"
                 />
               ) : (
                 <div class="shot-mock" aria-hidden="true">
@@ -99,11 +109,14 @@ const shots = [
     overflow: hidden;
   }
 
+  .shot-frame--photo {
+    aspect-ratio: 1586 / 993;
+  }
+
   .shot-photo {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: top center;
+    object-fit: contain;
     display: block;
   }
 
@@ -120,18 +133,14 @@ const shots = [
   figcaption h3 {
     margin: 0 0 0.4rem;
     font-size: 1.05rem;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
   }
 
   figcaption p {
     margin: 0;
     color: var(--text-muted);
-    font-size: 0.93rem;
-  }
-
-  @media (max-width: 720px) {
-    .shot-frame {
-      aspect-ratio: 4 / 3;
-    }
+    font-size: 0.94rem;
+    line-height: 1.55;
+    max-width: 68ch;
   }
 </style>
