@@ -1,0 +1,214 @@
+---
+const features = [
+  {
+    title: 'Automatic round detection',
+    body: 'Reads the in-game HUD to find every round, its number, and the score — then marks each round on the video scrubber so you can jump straight to the moment that matters.',
+    icon: 'rounds',
+  },
+  {
+    title: 'VALORANT-aware transcription',
+    body: 'Transcribes team voice with agent names, abilities, and map callouts biased in. Lines stay timestamped and synced to the VOD — click a line to seek.',
+    icon: 'comms',
+  },
+  {
+    title: 'Call scoring & four focus cards',
+    body: 'Each round gets a call score out of 100. Four focus cards count Positions, Abilities, Where to play, and Agent and place — each quote jumps to the line said.',
+    icon: 'score',
+  },
+  {
+    title: 'Weekly folder dashboard',
+    body: 'File VODs into folders. Open a folder for the mean call score, focus totals, issues, and every week the team reviewed — then save a weekly PDF.',
+    icon: 'week',
+  },
+  {
+    title: 'Comms & weekly PDFs',
+    body: 'Export a comms PDF for a match review, or a weekly review PDF from a folder — call score, focus counts, round bars, practise notes, and quoted lines.',
+    icon: 'pdf',
+  },
+  {
+    title: 'Drop any match video',
+    body: 'MP4, MKV, MOV, WebM, AVI, and more — anything ffmpeg can read. Analysis runs locally with stage-by-stage progress; originals stay where you left them.',
+    icon: 'drop',
+  },
+];
+---
+
+<section class="section" id="features">
+  <div class="container">
+    <div class="section-head">
+      <p class="section-eyebrow">What it does</p>
+      <h2 class="section-title">Built for post-game review, not live overlays</h2>
+      <p class="section-lead">
+        Open the video library, drop a match recording, and review rounds, scores, scrubber marks,
+        and the playing round’s transcript — the same flow the Windows app ships today.
+      </p>
+    </div>
+
+    <div class="feature-grid">
+      {
+        features.map((feature) => (
+          <article class="card feature-card">
+            <div class={`icon icon-${feature.icon}`} aria-hidden="true">
+              {feature.icon === 'rounds' && (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 6h16M4 12h10M4 18h14"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              )}
+              {feature.icon === 'comms' && (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M5 12a7 7 0 0 1 14 0v5a2 2 0 0 1-2 2h-1M5 12v5a2 2 0 0 0 2 2h1M9 21h6"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              )}
+              {feature.icon === 'score' && (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect
+                    x="3"
+                    y="3"
+                    width="8"
+                    height="8"
+                    rx="2"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                  <rect
+                    x="13"
+                    y="3"
+                    width="8"
+                    height="8"
+                    rx="2"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                  <rect
+                    x="3"
+                    y="13"
+                    width="8"
+                    height="8"
+                    rx="2"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                  <rect
+                    x="13"
+                    y="13"
+                    width="8"
+                    height="8"
+                    rx="2"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                </svg>
+              )}
+              {feature.icon === 'week' && (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 8h16M8 4v4m8-4v4M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              )}
+              {feature.icon === 'pdf' && (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                  <path d="M14 3v5h5M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              )}
+              {feature.icon === 'drop' && (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 3v10m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              )}
+            </div>
+            <h3>{feature.title}</h3>
+            <p>{feature.body}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .feature-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: 1fr;
+  }
+
+  .feature-card {
+    padding: 1.35rem 1.4rem 1.5rem;
+    transition:
+      border-color 180ms var(--ease),
+      transform 180ms var(--ease),
+      background 180ms var(--ease);
+  }
+
+  .feature-card:hover {
+    border-color: rgba(139, 92, 246, 0.35);
+    transform: translateY(-2px);
+  }
+
+  .icon {
+    width: 2.35rem;
+    height: 2.35rem;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    margin-bottom: 1rem;
+    color: var(--primary-bright);
+    background: rgba(124, 58, 237, 0.14);
+    border: 1px solid rgba(139, 92, 246, 0.22);
+  }
+
+  .icon svg {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  .feature-card h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .feature-card p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  @media (min-width: 700px) {
+    .feature-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (min-width: 1000px) {
+    .feature-grid {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+</style>

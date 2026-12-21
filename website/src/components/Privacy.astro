@@ -1,0 +1,93 @@
+---
+const points = [
+  {
+    title: 'Nothing uploaded',
+    body: 'VODs, audio, and transcripts stay on this PC. Network use is limited to user-initiated, checksummed model downloads and checking for app updates.',
+  },
+  {
+    title: 'Local match data',
+    body: 'Analyses, VOD copies, models, and settings live under %LOCALAPPDATA%\\IcarusPango. Removing a video deletes the analysis and copy — your original file stays put.',
+  },
+  {
+    title: 'Part of Pango Coach',
+    body: 'Pango Comms is the offline VOD and comms review app in the Pango Coach ecosystem — free to use alongside https://app.pango-coach.app.',
+  },
+];
+---
+
+<section class="section privacy" id="privacy">
+  <div class="container privacy-grid">
+    <div class="section-head privacy-copy">
+      <p class="section-eyebrow">Privacy by design</p>
+      <h2 class="section-title">100% offline on your PC</h2>
+      <p class="section-lead">
+        Speech and comms models download once onto this machine. After that, review runs locally —
+        no cloud processing, no telemetry on your VODs.
+      </p>
+    </div>
+
+    <div class="privacy-cards">
+      {
+        points.map((point) => (
+          <article class="card privacy-card">
+            <h3>{point.title}</h3>
+            <p>{point.body}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .privacy {
+    position: relative;
+  }
+
+  .privacy::before {
+    content: '';
+    position: absolute;
+    inset: 10% 0;
+    background: radial-gradient(600px 280px at 20% 40%, rgba(52, 211, 153, 0.06), transparent 70%);
+    pointer-events: none;
+  }
+
+  .privacy-grid {
+    position: relative;
+    display: grid;
+    gap: 2rem;
+  }
+
+  .privacy-copy {
+    margin-bottom: 0;
+  }
+
+  .privacy-cards {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .privacy-card {
+    padding: 1.2rem 1.3rem;
+  }
+
+  .privacy-card h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .privacy-card p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  @media (min-width: 900px) {
+    .privacy-grid {
+      grid-template-columns: 0.9fr 1.1fr;
+      align-items: start;
+      gap: 3rem;
+    }
+  }
+</style>

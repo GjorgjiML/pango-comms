@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+---
+
+<BaseLayout title="Page not found · Pango Comms">
+  <SiteHeader />
+  <main class="section">
+    <div class="container not-found">
+      <p class="section-eyebrow">404</p>
+      <h1 class="section-title">This page is not here</h1>
+      <p class="section-lead">Head back to the homepage to download Pango Comms.</p>
+      <a class="btn btn-primary" href="/">Back to Pango Comms</a>
+    </div>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .not-found {
+    max-width: 32rem;
+    padding: 3rem 0 5rem;
+  }
+
+  .not-found .btn {
+    margin-top: 1.5rem;
+  }
+</style>

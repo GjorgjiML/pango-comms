@@ -1,0 +1,97 @@
+---
+const year = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <img src="/logo.png" alt="" width="28" height="28" />
+      <div>
+        <strong>Pango Comms</strong>
+        <p>
+          Free &amp; open source · Apache-2.0 · Derived from
+          <a href="https://github.com/SunkenInTime/icarus" target="_blank" rel="noopener noreferrer"
+            >SunkenInTime/icarus</a
+          >
+        </p>
+      </div>
+    </div>
+
+    <div class="footer-links">
+      <a href="https://app.pango-coach.app" target="_blank" rel="noopener noreferrer">Pango Coach</a>
+      <a href="https://github.com/GjorgjiML/pango-comms" target="_blank" rel="noopener noreferrer"
+        >Source</a
+      >
+      <a
+        href="https://github.com/GjorgjiML/pango-comms/releases"
+        target="_blank"
+        rel="noopener noreferrer">Releases</a
+      >
+      <a href="#download">Download</a>
+    </div>
+
+    <p class="footer-note">
+      © {year} Pango Comms. VALORANT is a trademark of Riot Games, Inc. This project is not affiliated
+      with or endorsed by Riot Games.
+    </p>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 3rem 0 2.5rem;
+    margin-top: 2rem;
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  .footer-inner {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .footer-brand {
+    display: flex;
+    gap: 0.85rem;
+    align-items: flex-start;
+  }
+
+  .footer-brand img {
+    border-radius: 7px;
+    margin-top: 0.15rem;
+  }
+
+  .footer-brand strong {
+    display: block;
+    letter-spacing: -0.02em;
+  }
+
+  .footer-brand p {
+    margin: 0.25rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem 1.25rem;
+  }
+
+  .footer-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+  }
+
+  .footer-links a:hover {
+    color: var(--text);
+  }
+
+  .footer-note {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    max-width: 42rem;
+  }
+</style>

@@ -1,0 +1,303 @@
+---
+import {
+  INSTALLER_URL,
+  PANGO_COACH_URL,
+  RELEASES_URL,
+  SOURCE_URL,
+} from '../lib/downloads';
+---
+
+<section class="section download" id="download">
+  <div class="container">
+    <div class="section-head">
+      <p class="section-eyebrow">Download / Installer</p>
+      <h2 class="section-title">Get Pango Comms for Windows</h2>
+      <p class="section-lead">
+        Primary installer from the stable channel. Version, size, and checksum load from
+        <span class="mono">latest.json</span> when a release is published.
+      </p>
+    </div>
+
+    <div class="download-panel card">
+      <div class="download-main">
+        <div class="download-brand">
+          <img src="/logo.png" alt="" width="56" height="56" />
+          <div>
+            <h3>PangoComms-Setup.exe</h3>
+            <p>Windows 10 / 11 · x64 · Stable channel</p>
+          </div>
+        </div>
+
+        <a class="btn btn-primary download-cta" href={INSTALLER_URL} data-download-cta>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+          </svg>
+          Download Windows installer
+        </a>
+      </div>
+
+      <dl class="release-meta" data-release-meta>
+        <div>
+          <dt>Version</dt>
+          <dd data-field="version">Checking…</dd>
+        </div>
+        <div>
+          <dt>Released</dt>
+          <dd data-field="date">—</dd>
+        </div>
+        <div>
+          <dt>Size</dt>
+          <dd data-field="size">—</dd>
+        </div>
+        <div class="sha">
+          <dt>SHA-256</dt>
+          <dd><code class="mono" data-field="sha256">—</code></dd>
+        </div>
+      </dl>
+
+      <div class="release-notes" data-release-notes hidden>
+        <h4>Release notes</h4>
+        <div class="notes-body" data-field="notes"></div>
+      </div>
+
+      <p class="release-status" data-release-status role="status">Loading release metadata…</p>
+
+      <div class="install-steps">
+        <h4>Quick install &amp; auto-update</h4>
+        <ol>
+          <li>
+            Download
+            <a href={INSTALLER_URL} data-download-cta>PangoComms-Setup.exe</a>
+            and run it on Windows 10 or 11.
+          </li>
+          <li>
+            Open Pango Comms, review a match video locally — models download only after you agree,
+            with SHA-256 checks.
+          </li>
+          <li>
+            Stay current automatically: the app checks
+            <span class="mono">downloads.pango-coach.app</span> for newer stable builds.
+          </li>
+        </ol>
+      </div>
+
+      <div class="download-links">
+        <a href={RELEASES_URL} data-fallback-link target="_blank" rel="noopener noreferrer"
+          >GitHub Releases</a
+        >
+        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code</a>
+        <a href={PANGO_COACH_URL} target="_blank" rel="noopener noreferrer">Pango Coach</a>
+      </div>
+    </div>
+
+    <div class="trust-row">
+      <article class="card trust-card">
+        <h3>Auto-updates</h3>
+        <p>
+          After install, Pango Comms checks
+          <span class="mono">downloads.pango-coach.app</span> for newer stable builds so you stay
+          current without hunting for installers.
+        </p>
+      </article>
+      <article class="card trust-card">
+        <h3>Open source</h3>
+        <p>
+          Apache-2.0 licensed, derived from
+          <a href="https://github.com/SunkenInTime/icarus" target="_blank" rel="noopener noreferrer"
+            >SunkenInTime/icarus</a
+          >. Read the code, verify the checksum, and build it yourself if you prefer.
+        </p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .download-panel {
+    padding: 1.5rem;
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .download-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .download-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .download-brand img {
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.3);
+  }
+
+  .download-brand h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    letter-spacing: -0.02em;
+  }
+
+  .download-brand p {
+    margin: 0.15rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .download-cta {
+    min-width: 13rem;
+  }
+
+  .release-meta {
+    margin: 0;
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: 1fr 1fr;
+    padding: 1rem;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--border);
+  }
+
+  .release-meta div {
+    min-width: 0;
+  }
+
+  .release-meta dt {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.25rem;
+  }
+
+  .release-meta dd {
+    margin: 0;
+    font-weight: 550;
+    word-break: break-word;
+  }
+
+  .release-meta .sha {
+    grid-column: 1 / -1;
+  }
+
+  .release-meta code {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .release-notes {
+    padding: 1rem;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+  }
+
+  .release-notes h4 {
+    margin: 0 0 0.5rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  .notes-body {
+    white-space: pre-wrap;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+  }
+
+  .release-status {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 0.88rem;
+  }
+
+  .install-steps {
+    padding: 1rem 1.1rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .install-steps h4 {
+    margin: 0 0 0.65rem;
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+  }
+
+  .install-steps ol {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .download-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .download-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .download-links a:hover {
+    color: var(--primary-bright);
+  }
+
+  .trust-row {
+    display: grid;
+    gap: 0.85rem;
+    margin-top: 1rem;
+  }
+
+  .trust-card {
+    padding: 1.2rem 1.3rem;
+  }
+
+  .trust-card h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+  }
+
+  .trust-card p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  @media (min-width: 720px) {
+    .download-panel {
+      padding: 1.75rem 1.85rem;
+    }
+
+    .release-meta {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .release-meta .sha {
+      grid-column: auto;
+    }
+
+    .trust-row {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

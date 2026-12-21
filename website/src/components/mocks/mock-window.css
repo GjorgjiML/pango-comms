@@ -1,0 +1,99 @@
+/* Shared chrome for UI preview mockups (imported by each mock). */
+.win {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: #0c0c10;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  background: #121218;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3f3f46;
+}
+
+.dot:nth-child(1) {
+  background: #ef4444;
+}
+.dot:nth-child(2) {
+  background: #f59e0b;
+}
+.dot:nth-child(3) {
+  background: #22c55e;
+}
+
+.title {
+  margin-left: 8px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.pane-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+
+.mini-btn {
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  background: rgba(124, 58, 237, 0.2);
+  color: var(--primary-bright);
+  border-radius: 7px;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 10px;
+  cursor: default;
+}
+
+.fcard {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 7px;
+}
+
+.fcard small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.fcard b {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.won {
+  color: var(--ally);
+}
+.lost {
+  color: var(--enemy);
+}
+.ally {
+  color: var(--ally);
+}
+.enemy {
+  color: var(--enemy);
+}

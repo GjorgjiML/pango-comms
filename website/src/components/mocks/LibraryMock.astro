@@ -1,0 +1,236 @@
+---
+import './mock-window.css';
+---
+
+<div class="win">
+  <div class="chrome">
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <div class="title">Pango Comms · Video library</div>
+  </div>
+  <div class="lib-body">
+    <aside class="lib-rail">
+      <div class="rail-brand">Pango Comms</div>
+      <button class="rail-btn primary" type="button" tabindex="-1">Review a match</button>
+      <div class="rail-label">Folders</div>
+      <div class="rail-item active">Team Alpha</div>
+      <div class="rail-item">Scrims · March</div>
+      <div class="rail-item">Ranked VODs</div>
+    </aside>
+    <div class="lib-main">
+      <div class="lib-top">
+        <div>
+          <div class="crumb">Folders / Team Alpha</div>
+          <h4>Weekly review</h4>
+        </div>
+        <button class="mini-btn" type="button" tabindex="-1">Weekly PDF</button>
+      </div>
+      <div class="week-stats">
+        <div class="stat"><small>Average</small><strong>68</strong></div>
+        <div class="stat"><small>Videos</small><strong>6</strong></div>
+        <div class="stat"><small>This week</small><strong>3</strong></div>
+      </div>
+      <div class="focus-row">
+        <div class="fcard"><small>Positions</small><b>Heaven 12 · A Long 9</b></div>
+        <div class="fcard"><small>Abilities</small><b>Smoke 8 · Flash 6</b></div>
+        <div class="fcard"><small>Where to play</small><b>Default 5 · Play A 4</b></div>
+        <div class="fcard"><small>Agent and place</small><b>Jett A 3 · Sova Mid 2</b></div>
+      </div>
+      <div class="week-table">
+        <div class="row head"><span>Week</span><span>Videos</span><span>Avg</span></div>
+        <div class="row"><span>Mar 10–16</span><span>3</span><span class="ok">71</span></div>
+        <div class="row"><span>Mar 3–9</span><span>2</span><span class="mid">64</span></div>
+        <div class="row"><span>Feb 24–Mar 2</span><span>1</span><span class="weak">52</span></div>
+      </div>
+      <div class="vod-grid">
+        <div class="vod"><span>Haven scrim · 24R</span><em>Score 72</em></div>
+        <div class="vod"><span>Sunset ranked</span><em>Score 65</em></div>
+        <div class="vod"><span>Bind practice</span><em>Score 70</em></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .lib-body {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .lib-rail {
+    border-right: 1px solid var(--border);
+    padding: 10px;
+    background: #0f0f14;
+  }
+
+  .rail-brand {
+    font-weight: 700;
+    margin-bottom: 10px;
+    letter-spacing: -0.02em;
+  }
+
+  .rail-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 8px;
+    font: inherit;
+    font-weight: 600;
+    margin-bottom: 12px;
+    cursor: default;
+  }
+
+  .rail-btn.primary {
+    background: linear-gradient(180deg, #9b6cff, #7c3aed);
+    color: #fff;
+  }
+
+  .rail-label {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .rail-item {
+    padding: 6px 8px;
+    border-radius: 6px;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+
+  .rail-item.active {
+    background: rgba(124, 58, 237, 0.18);
+    color: var(--text);
+  }
+
+  .lib-main {
+    padding: 12px 14px;
+    overflow: hidden;
+  }
+
+  .lib-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10px;
+  }
+
+  .crumb {
+    color: var(--text-dim);
+    font-size: 10px;
+  }
+
+  .lib-top h4 {
+    margin: 2px 0 0;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+
+  .week-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .stat {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+  }
+
+  .stat small {
+    display: block;
+    color: var(--text-dim);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .stat strong {
+    font-size: 18px;
+    color: var(--primary-bright);
+  }
+
+  .focus-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .week-table {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .week-table .row {
+    display: grid;
+    grid-template-columns: 1.4fr 0.6fr 0.5fr;
+    padding: 5px 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .week-table .row.head {
+    border-top: 0;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-dim);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .ok {
+    color: var(--ally);
+    font-weight: 700;
+  }
+  .mid {
+    color: #ffb020;
+    font-weight: 700;
+  }
+  .weak {
+    color: var(--enemy);
+    font-weight: 700;
+  }
+
+  .vod-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .vod {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .vod em {
+    font-style: normal;
+    color: var(--primary-bright);
+    font-size: 10px;
+  }
+
+  @media (max-width: 720px) {
+    .lib-body {
+      grid-template-columns: 1fr;
+    }
+    .lib-rail {
+      display: none;
+    }
+    .focus-row,
+    .vod-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>
