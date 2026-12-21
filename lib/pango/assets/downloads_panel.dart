@@ -43,6 +43,7 @@ class DownloadsPanel extends ConsumerStatefulWidget {
 class _DownloadsPanelState extends ConsumerState<DownloadsPanel> {
   late final AssetsController _controller;
   String? _note;
+  bool _showErrorDetails = false;
   bool _checking = false;
 
   @override
@@ -144,6 +145,50 @@ class _DownloadsPanelState extends ConsumerState<DownloadsPanel> {
                   const SizedBox(height: 12),
                   Text(state.error!,
                       style: TextStyle(fontSize: 12, color: theme.destructive)),
+                  if (state.phase == AssetsPhase.failed) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        ShadButton.outline(
+                          size: ShadButtonSize.sm,
+                          onPressed: _controller.downloadRecommended,
+                          child: const Text(PangoStrings.retry),
+                        ),
+                        if (state.errorDetails != null &&
+                            state.errorDetails!.trim().isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          ShadButton.ghost(
+                            size: ShadButtonSize.sm,
+                            onPressed: () => setState(
+                                () => _showErrorDetails = !_showErrorDetails),
+                            child: Text(_showErrorDetails
+                                ? PangoStrings.hideDetails
+                                : PangoStrings.showDetails),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (_showErrorDetails &&
+                        state.errorDetails != null &&
+                        state.errorDetails!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: theme.secondary,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: SelectableText(
+                          state.errorDetails!.trim(),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                            color: theme.mutedForeground,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
                 if (recommended.isNotEmpty) ...[
                   const SizedBox(height: 16),

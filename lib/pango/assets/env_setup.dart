@@ -237,15 +237,31 @@ class EnvSetup {
       onLine?.call(line);
     }
 
+    const decoder = Utf8Decoder(allowMalformed: true);
     final done = [
-      process.stdout.transform(utf8.decoder).transform(const LineSplitter()).forEach(take),
-      process.stderr.transform(utf8.decoder).transform(const LineSplitter()).forEach(take),
+      process.stdout.transform(decoder).transform(const LineSplitter()).forEach(take),
+      process.stderr.transform(decoder).transform(const LineSplitter()).forEach(take),
     ];
     final code = await process.exitCode;
     await Future.wait(done);
     if (code != 0) {
-      throw EnvSetupFailure('ENV_SYNC_FAILED', tail.join('\n'),
+      final details = tail.join('\n');
+      _writeSetupLog(uv, args, code, details);
+      throw EnvSetupFailure('ENV_SYNC_FAILED', details,
           "The analysis engine's packages couldn't be installed.");
+    }
+  }
+
+  void _writeSetupLog(String uv, List<String> args, int code, String details) {
+    try {
+      final log = File(p.join(storageRoot, 'setup.log'));
+      log.parent.createSync(recursive: true);
+      log.writeAsStringSync(
+        '[${DateTime.now().toIso8601String()}] $uv ${args.join(' ')} (cwd: $sidecarDir) -> exit $code\n$details\n\n',
+        mode: FileMode.append,
+      );
+    } on IOException {
+      // Best-effort diagnostic log; never mask the real setup failure.
     }
   }
 

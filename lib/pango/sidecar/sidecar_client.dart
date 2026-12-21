@@ -84,7 +84,8 @@ class SidecarCommand {
     final uv = ownUv != null && File(ownUv).existsSync() && !_uvOnPath(env)
         ? ownUv
         : 'uv';
-    return SidecarCommand(uv, ['run', '--directory', dir, 'pango-sidecar'],
+    return SidecarCommand(
+        uv, ['run', '--frozen', '--inexact', '--directory', dir, 'pango-sidecar'],
         workingDirectory: dir);
   }
 
@@ -167,8 +168,10 @@ class SidecarRequest {
 }
 
 class SidecarClient {
-  SidecarClient(this.command, {ProcessStarter? start})
-      : _start = start ?? _startProcess;
+  SidecarClient(this.command,
+      {ProcessStarter? start, SidecarCommand? Function()? resolveCommand})
+      : _start = start ?? _startProcess,
+        _resolveCommand = resolveCommand;
 
   static const crashedMessage =
       'The analysis engine stopped unexpectedly. Try again.';
@@ -176,6 +179,7 @@ class SidecarClient {
       'The analysis engine could not be started. Check that uv is installed and the sidecar folder is set up.';
 
   final SidecarCommand? command;
+  final SidecarCommand? Function()? _resolveCommand;
   final ProcessStarter _start;
   final _pending = <String, StreamController<SidecarEvent>>{};
   final _log = <String>[];
@@ -224,6 +228,26 @@ class SidecarClient {
     }));
   }
 
+  /// Stops the running sidecar process and waits briefly for it to exit so
+  /// Windows releases file locks in `.venv` before `uv sync`. The next request
+  /// starts a fresh process.
+  Future<void> stop() async {
+    final process = _process;
+    _process = null;
+    if (process != null) {
+      process.kill();
+      try {
+        await process.exitCode.timeout(const Duration(seconds: 3));
+      } on TimeoutException {
+        // Best-effort wait; proceed if the OS takes longer to reap it.
+      }
+    }
+    for (final id in _pending.keys.toList()) {
+      _finish(id,
+          const SidecarFailure('RESTARTED', 'sidecar stopped', crashedMessage));
+    }
+  }
+
   Future<void> dispose() async {
     final process = _process;
     _process = null;
@@ -238,7 +262,7 @@ class SidecarClient {
     final running = _process;
     if (running != null) return Future.value(running);
     return _starting ??= () async {
-      final cmd = command;
+      final cmd = _resolveCommand?.call() ?? command;
       if (cmd == null) {
         throw StateError('sidecar folder not found');
       }

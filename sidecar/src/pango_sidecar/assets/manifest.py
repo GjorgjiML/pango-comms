@@ -56,7 +56,14 @@ def manifest_path() -> Path:
     env = os.environ.get(MANIFEST_ENV)
     if env:
         return Path(env)
-    return Path(__file__).resolve().parents[4] / "assets" / "manifest.json"
+    root = Path(__file__).resolve().parents[4]
+    direct = root / "assets" / "manifest.json"
+    if direct.exists():
+        return direct
+    bundled = root / "data" / "flutter_assets" / "assets" / "manifest.json"
+    if bundled.exists():
+        return bundled
+    return direct
 
 
 _KNOWN = {"id", "title", "kind", "priority", "licence", "required_for", "gpu_tier", "dir", "files", "family",

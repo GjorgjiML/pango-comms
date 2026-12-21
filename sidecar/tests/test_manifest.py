@@ -79,3 +79,14 @@ def test_licences_tiers_and_priority_order() -> None:
 
 def test_the_bundled_manifest_is_the_one_the_code_reads() -> None:
     assert M.manifest_path() == REPO / "assets" / "manifest.json"
+
+def test_manifest_path_falls_back_to_flutter_assets(tmp_path: Path, monkeypatch) -> None:
+    fake_file = tmp_path / "sidecar" / "src" / "pango_sidecar" / "assets" / "manifest.py"
+    fake_file.parent.mkdir(parents=True)
+    fake_file.write_text("", encoding="utf-8")
+    bundled = tmp_path / "data" / "flutter_assets" / "assets" / "manifest.json"
+    bundled.parent.mkdir(parents=True)
+    bundled.write_text('{"assets": []}', encoding="utf-8")
+    monkeypatch.delenv(M.MANIFEST_ENV, raising=False)
+    monkeypatch.setattr(M, "__file__", str(fake_file))
+    assert M.manifest_path() == bundled

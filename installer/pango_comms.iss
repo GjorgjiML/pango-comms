@@ -89,6 +89,9 @@ Source: "{#SidecarDir}\uv.lock"; DestDir: "{app}\sidecar"; Flags: ignoreversion
 Source: "{#SidecarDir}\README.md"; DestDir: "{app}\sidecar"; Flags: ignoreversion
 Source: "{#SidecarDir}\src\*"; DestDir: "{app}\sidecar\src"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SidecarDir}\vocab\*"; DestDir: "{app}\sidecar\vocab"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SidecarDir}\assets\*"; DestDir: "{app}\sidecar\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Asset manifest at {app}\assets\manifest.json so the sidecar finds it alongside data\flutter_assets.
+Source: "..\assets\manifest.json"; DestDir: "{app}\assets"; Flags: ignoreversion
 ; Licence notices next to the app.
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "NOTICE.txt"; DestDir: "{app}"; DestName: "NOTICE"; Flags: ignoreversion

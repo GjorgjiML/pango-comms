@@ -46,6 +46,7 @@ class AssetsState {
     this.setupDoneBytes = 0,
     this.setupTotalBytes = 0,
     this.error,
+    this.errorDetails,
     this.justReady = const [],
   });
 
@@ -57,6 +58,7 @@ class AssetsState {
   final int setupDoneBytes;
   final int setupTotalBytes;
   final String? error;
+  final String? errorDetails;
 
   int get setupRemainingBytes {
     final left = setupTotalBytes - setupDoneBytes;
@@ -82,6 +84,7 @@ class AssetsState {
     int? setupDoneBytes,
     int? setupTotalBytes,
     String? error,
+    String? errorDetails,
     List<String>? justReady,
     bool clearSetup = false,
     bool clearError = false,
@@ -95,6 +98,7 @@ class AssetsState {
         setupDoneBytes: clearSetup ? 0 : setupDoneBytes ?? this.setupDoneBytes,
         setupTotalBytes: clearSetup ? 0 : setupTotalBytes ?? this.setupTotalBytes,
         error: clearError ? null : error ?? this.error,
+        errorDetails: clearError ? null : errorDetails ?? this.errorDetails,
         justReady: justReady ?? const [],
       );
 }
@@ -296,6 +300,9 @@ class AssetsController extends Notifier<AssetsState> {
             setupDoneBytes: 0,
             setupTotalBytes: 0,
             clearError: true);
+        // Stop the sidecar before uv sync so Windows releases file locks in .venv,
+        // and so the next request starts a fresh process with the new packages.
+        await _client.stop();
         await _env.sync(uv, await _env.wantedExtras(), (line) {
           state = state.copyWith(setupMessage: line.trim());
         });
@@ -304,10 +311,16 @@ class AssetsController extends Notifier<AssetsState> {
       await refresh();
     } on EnvSetupFailure catch (e) {
       state = state.copyWith(
-          phase: AssetsPhase.failed, error: e.userMessage, clearSetup: true);
+          phase: AssetsPhase.failed,
+          error: e.userMessage,
+          errorDetails: e.message,
+          clearSetup: true);
     } on SidecarFailure catch (e) {
       state = state.copyWith(
-          phase: AssetsPhase.failed, error: e.userMessage, clearSetup: true);
+          phase: AssetsPhase.failed,
+          error: e.userMessage,
+          errorDetails: e.message,
+          clearSetup: true);
     } finally {
       _starting = false;
     }

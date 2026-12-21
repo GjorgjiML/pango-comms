@@ -202,8 +202,14 @@ void main() {
     final cmd = SidecarCommand.resolve(
         environment: {'PANGO_SIDECAR_DIR': r'C:\repo\sidecar'})!;
     expect(cmd.executable, 'uv');
-    expect(cmd.arguments,
-        ['run', '--directory', r'C:\repo\sidecar', 'pango-sidecar']);
+    expect(cmd.arguments, [
+      'run',
+      '--frozen',
+      '--inexact',
+      '--directory',
+      r'C:\repo\sidecar',
+      'pango-sidecar',
+    ]);
   });
 
   test('a ready engine above the executable wins', () {
