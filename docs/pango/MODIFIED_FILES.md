@@ -1,0 +1,13 @@
+# Files modified from upstream Icarus (Apache-2.0 §4(b))
+
+Upstream: https://github.com/SunkenInTime/icarus — forked at commit 0241dc6eef6b8f2aa1c861bb836037f4cf3c25f9 (2026-11-26).
+
+Pango is now a standalone Windows app. The Icarus editor, library, replay viewer, and cloud code were removed. Remaining upstream files that were changed for this app:
+
+| File | Change |
+|---|---|
+| `pubspec.yaml`, `pubspec.lock` | Package name `pango`. Dependencies are the ones the comms app imports. |
+| `windows/CMakeLists.txt` | Binary name `pango`. The replay and height modules are no longer built. |
+| `windows/runner/main.cpp`, `windows/runner/Runner.rc` | Window and product name Pango Comms. App-link handling removed. |
+| `windows/runner/resources/app_icon.ico` | Replaced the Icarus icon with the Pango Comms headset mark. |
+| `LICENSE`, `NOTICE` | Kept. |

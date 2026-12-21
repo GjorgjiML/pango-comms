@@ -1,0 +1,949 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a PR makes its older run pointless, so it is cancelled.
+# Each push to main gets a full run of its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TESTED_SHA: ${{ github.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  FVM_HOME: ${{ github.workspace }}/.fvm_cache
+
+jobs:
+  native-replay:
+    needs: changes
+    if: needs.changes.outputs.replay == 'true'
+    runs-on: ubuntu-latest
+    # Cargo build scripts run here: no write token, none left in .git.
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: native/replay
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The version in native/replay/rust-toolchain.toml.
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@3f2778ee6a28c53e512b95bbcf7b2120993da70d # 1.96.1
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/replay/target
+          key: ${{ runner.os }}-cargo-replay-${{ hashFiles('native/replay/Cargo.lock', 'native/replay/rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-replay-
+
+      # oozextract is GPL-derived: it must never enter the build
+      # (docs/adr/0006-replay-decoder.md).
+      - name: Keep oozextract out
+        run: |
+          if grep -q oozextract Cargo.lock; then
+            echo "::error::oozextract is in native/replay/Cargo.lock"
+            exit 1
+          fi
+
+      - name: Clippy
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features dev-vectors -- -D warnings
+
+      - name: Test
+        run: |
+          cargo test --locked
+          cargo test --locked --features dev-vectors
+
+  # Decides which lanes a run needs.
+  #
+  # Pushes run every lane but the desktop builds: the release runs the upgrade
+  # and rollback test on its signed installer before publishing. Manual runs,
+  # PRs that change CI itself, and PRs whose files can't be listed run
+  # everything.
+  #
+  # Any other PR can name its lanes on a line of its description:
+  #
+  #   ci: test web
+  #   ci: skip
+  #   ci: all
+  #
+  # Lanes: analyze, test, web, replay, convex, cost, presence, contract,
+  # bridge, gauntlet, integrity, cones, desktop, library, separated by spaces
+  # or commas, unquoted. "skip" runs none of them. A word that is not a lane
+  # runs every lane. Lanes that guard production, the library, or what desktop
+  # and web agree on (convex, cost, presence, contract, gauntlet, integrity,
+  # cones, desktop, library) still run when the PR changes their files,
+  # whatever the line says. Without the line, a PR runs analyze, test and web
+  # plus the lanes its changed files reach. The line is read when the run
+  # starts, so after editing it, rerun the run.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      analyze: ${{ steps.lanes.outputs.analyze }}
+      test: ${{ steps.lanes.outputs.test }}
+      web: ${{ steps.lanes.outputs.web }}
+      replay: ${{ steps.lanes.outputs.replay }}
+      convex: ${{ steps.lanes.outputs.convex }}
+      cost: ${{ steps.lanes.outputs.cost }}
+      presence: ${{ steps.lanes.outputs.presence }}
+      contract: ${{ steps.lanes.outputs.contract }}
+      bridge: ${{ steps.lanes.outputs.bridge }}
+      gauntlet: ${{ steps.lanes.outputs.gauntlet }}
+      integrity: ${{ steps.lanes.outputs.integrity }}
+      cones: ${{ steps.lanes.outputs.cones }}
+      desktop: ${{ steps.lanes.outputs.desktop }}
+      library: ${{ steps.lanes.outputs.library }}
+    steps:
+      - name: Pick lanes
+        id: lanes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          full=false
+          merged=false
+          files=""
+          named=""
+          if [[ "$EVENT" == "push" ]]; then
+            merged=true
+          elif [[ "$EVENT" != "pull_request" ]]; then
+            full=true
+          # A renamed file counts at both paths, so moving code out of a
+          # guarded folder still runs its lane. The files API stops at 3000
+          # files; a listing shorter than the PR's file count runs every lane.
+          elif ! listing=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | [.filename, (.previous_filename // "")] | @tsv') \
+            || ! total=$(gh pr view "$PR" --repo "$REPO" --json changedFiles --jq .changedFiles) \
+            || [[ $(grep -c . <<<"$listing") -ne "$total" ]]; then
+            echo "Could not list every file the PR changes; running every lane."
+            full=true
+          elif files=$(tr '\t' '\n' <<<"$listing" | grep .) && grep -qE '^\.github/' <<<"$files"; then
+            full=true
+          else
+            # The description is fetched, not taken from the event, so a
+            # rerun sees the current line.
+            body=$(gh pr view "$PR" --repo "$REPO" --json body --jq .body | tr -d '\r')
+            # Anyone who can open a PR writes this line, so it is only data:
+            # split without quote or escape handling, and only words checked
+            # against the lane list reach the log or the outputs. Printing it
+            # raw would let it write runner commands into the log.
+            line=$(grep -m1 -iE '^ci:' <<<"$body" || true)
+            if [[ -n "$line" ]]; then
+              value=$(tr 'A-Z,' 'a-z ' <<<"${line#*:}")
+              read -ra words <<<"$value"
+              named=" "
+              unknown=0
+              for word in "${words[@]}"; do
+                case "$word" in
+                  analyze|test|web|replay|convex|cost|presence|contract|bridge|gauntlet|integrity|cones|desktop|library|skip) named+="$word " ;;
+                  all) named+="all "; full=true ;;
+                  *) unknown=$((unknown + 1)) ;;
+                esac
+              done
+              printf 'The description names:%s\n' "$named"
+              if (( unknown > 0 )); then
+                printf '::warning::The ci: line has %d word(s) that are not lanes; running every lane. Lanes: analyze test web replay convex cost presence contract bridge gauntlet integrity cones desktop library skip all.\n' "$unknown"
+                full=true
+              fi
+            fi
+          fi
+
+          # lane NAME FILES [guarded]
+          # FILES is a regex over changed paths; empty means the lane runs on
+          # every PR that doesn't name its lanes.
+          lane() {
+            local why=""
+            if [[ "$full" == true ]]; then
+              why="every lane runs"
+            elif [[ "$merged" == true ]]; then
+              if [[ "$1" != desktop ]]; then
+                why="push"
+              fi
+            elif [[ -n "$named" ]]; then
+              if [[ "$named" == *" $1 "* ]]; then
+                why="named in the description"
+              elif [[ "${3:-}" == guarded && -n "$2" ]] && grep -qE "$2" <<<"$files"; then
+                why="guarded, and its files changed"
+              fi
+            elif [[ -z "$2" ]]; then
+              why="always on"
+            elif grep -qE "$2" <<<"$files"; then
+              why="its files changed"
+            fi
+            if [[ -n "$why" ]]; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"
+              echo "$1: runs ($why)"
+            else
+              echo "$1=false" >> "$GITHUB_OUTPUT"
+              echo "$1: skipped"
+            fi
+          }
+          lane analyze ''
+          lane test ''
+          lane web ''
+          lane replay '^native/replay/'
+          # The contract scripts in tool/ run in this lane, against its preview.
+          lane convex '^(convex/|package(-lock)?\.json$|tsconfig\.json$|vitest\.config|tool/(snapshot|audit)_convex_contract\.mjs$|tool/check_convex_shipped_clients(\.test)?\.mjs$|tool/check_convex_deploy\.mjs$|tool/convex_cost/lib/backend\.mjs$|tool/convex_opt_in_results\.json$|tool/server_cases/|packages/icarus_library/test/server_cases\.json$|presence/src/pass\.ts$)' guarded
+          # A server change can make a cloud flow cost more without failing a
+          # test: the cost lane runs whenever the server, its packages or the
+          # run changes.
+          lane cost '^(convex/|package(-lock)?\.json$|tool/convex_cost/)' guarded
+          lane presence '^presence/' guarded
+          lane contract '^(convex/|tool/|lib/collab/)' guarded
+          lane bridge '^third_party/'
+          # Sync: the app's save path (the editor code that turns an edit
+          # into an op: the strategy and page session providers and the page
+          # source, apply and merge code under lib/strategy/; its op queue,
+          # outbox, repository and the providers under lib/providers/collab/,
+          # the save state and the cloud startup that opens the outbox), the
+          # op path on the server (convex/ops.ts, what it imports from
+          # convex/lib/, and the functions the gauntlet calls), the native
+          # client, and the gauntlet itself.
+          lane gauntlet '^(lib/collab/|lib/providers/collab/|lib/providers/strategy_(provider|page_session_provider|save_state_provider)\.dart$|lib/strategy/(strategy_page_(source|apply|models)|cloud_element_decoding|remote_page_merge|lineup_group_changes)\.dart$|lib/const/hive_boxes\.dart$|lib/startup/cloud_bootstrap\.dart$|third_party/convex_(flutter|rs)/|convex/(ops|schema|strategy|strategies|folders|users)\.ts$|convex/lib/|package-lock\.json$|tool/sync_gauntlet/|tool/convex_client_gauntlet/runtime/tool/run_with_local_deployment\.mjs$|tool/convex_client_gauntlet/runtime/test/timed_results_test\.dart$|test/collab/live/)' guarded
+          # View cones: the C++ cutter desktop builds use, the Dart one the
+          # web build uses, the wall height data both cut, the door, map and
+          # coordinate code that turns a map into their input, and the tests
+          # that compare them.
+          lane cones '^(native/height/|lib/view_cone/|lib/providers/svg_height_runtime_provider\.dart$|lib/const/(map_doors|maps|coordinate_system|map_artwork_registration)\.dart$|lib/services/app_assets\.dart$|lib/widgets/draggable_widgets/utilities/svg_height_view_cone\.dart$|assets/maps/[a-z_]+_svg_height_[a-z]+\.json\.gz$|test/(svg_cone_exact|map_door_cones|svg_height_native|view_cone_agent_anchor)_test\.dart$)' guarded
+          # The desktop builds and the upgrade/rollback test, for changes to
+          # what a shipped build finds in its Hive store, the installer, the
+          # release scripts, or the test itself. The release runs the same
+          # test on every signed installer; this catches a break on its PR.
+          lane desktop '^(installer/|scripts/|lib/hive/|lib/migrations/|test/windows_online_beta_library_probe_test\.dart$|packages/icarus_library/pubspec\.(yaml|lock)$|tool/library_store_probe\.dart$)|\.g\.dart$' guarded
+          # What reads or writes the library: the Hive adapters and the models
+          # they and the .ica format serialize, migrations, import and export
+          # and the backup manifest, the store's startup and the load and save
+          # path, where pictures are kept and how they are named, the outboxes
+          # and cloud copy kept in Hive, moving a library to the cloud, the
+          # packages (Hive among them), and the fixtures and tests that hold
+          # old data. The test list is the integrity job's.
+          lane integrity '^(lib/hive/|lib/migrations/|lib/strategy/|lib/domain/|lib/library_rows/|packages/icarus_library/lib/|lib/collab/(cloud_lineup_rows|cloud_payload_upgrade|collab_models)\.dart$|test/library_rows/|tool/check_library_rows\.mjs$|lib/main\.dart$|lib/startup/hive_store_launch\.dart$|lib/services/(archive_manifest|strategy_folders|image_file_name)\.dart$|lib/collab/(cloud_library_copy|pending_media_bytes_store)\.dart$|lib/providers/collab/move_to_cloud_provider\.dart$|pubspec\.(yaml|lock)$|lib/providers/(strategy_provider|strategy_page|strategy_page_session_provider|strategy_settings_provider|folder_provider|user_preferences_provider|agent_provider|ability_provider|drawing_provider|image_provider|text_provider|utility_provider)\.dart$|lib/const/(placed_classes|drawing_element|bounding_box|line_provider|json_converters|hive_boxes)\.dart$|lib/collab/durable_[a-z_]*outbox\.dart$|test/fixtures/(strategy_integrity|local_library_bytes|library_writes)/|test/(local_library_bytes|local_library_order|local_library_only_writer|strategy_integrity|canvas_compatibility_fixture|strategy_folder_import|strategy_import_version_guard|strategy_folders|image_file_name)_test\.dart$|test/hive_[a-z_]*_test\.dart$|test/[a-z_]*_migration_test\.dart$|test/durable_[a-z_]*_version_test\.dart$|test/desktop_[a-z0-9_]*_test_support\.dart$|test/providers/move_to_cloud_provider_test\.dart$|tool/generate_canvas_compatibility_fixture\.dart$)|\.g\.dart$' guarded
+          lane library '^(packages/icarus_library/|tool/library_parity/|convex/(ops|schema|users|test\.setup)\.ts$|convex/lib/|package(-lock)?\.json$|\.fvmrc$|lib/strategy/strategy_cloud_migration\.dart$|lib/collab/(collab_models|cloud_lineup_rows|cloud_media_models|cloud_payload_upgrade)\.dart$|lib/const/(placed_classes|map_doors|drawing_element|line_provider|json_converters)\.dart$|lib/providers/(drawing_provider|strategy_page)\.dart$|test/fixtures/strategy_integrity/|test/library_parity_samples_test\.dart$)' guarded
+
+  # Runs on every PR and push, whatever the ci: line names: no PR adds a
+  # comment to a file beyond tool/comment_baseline.json.
+  comments:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Check Comments Against The Baseline
+        run: |
+          node --test tool/comments.test.mjs
+          node tool/comments.mjs check
+
+  analyze:
+    needs: changes
+    if: needs.changes.outputs.analyze == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Check Convex Web Binding Against The Browser Bundle
+        run: node tool/check_convex_web_binding.mjs
+
+      - name: Check The Browser Bundle Resends A Pending Mutation Unchanged
+        run: node tool/check_convex_web_replay.mjs
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Analyze
+        run: fvm flutter analyze --no-fatal-infos
+
+      - name: Check Bundled Wall Heights
+        run: fvm dart run tool/check_bundled_wall_heights.dart
+
+  library:
+    needs: changes
+    if: needs.changes.outputs.library == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: ./.github/actions/setup-flutter
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Analyze And Test The Library Package
+        working-directory: packages/icarus_library
+        run: |
+          fvm dart pub get
+          fvm dart analyze --fatal-infos
+          fvm dart test --exclude-tags timing
+          fvm dart test --tags timing --concurrency 1
+          fvm dart test -p chrome test/indexed_db
+
+      - name: Read Damaged Rows Compiled To JavaScript
+        working-directory: packages/icarus_library
+        run: fvm dart test -p node test/store_corruption_test.dart
+
+      - name: Install Convex dependencies
+        run: npm ci
+
+      - name: Check The Parity Samples Are What The App Writes
+        run: fvm flutter test test/library_parity_samples_test.dart
+
+      - name: Check The Parity Comparator
+        run: node --test tool/library_parity/compare.test.mjs
+
+      - name: Compare applyOp With convex/ops.ts
+        env:
+          DART: fvm dart
+        run: node tool/library_parity/run.mjs
+
+      - name: Upload Parity Failures
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: library-parity-failures-${{ env.HEAD_SHA }}
+          path: build/library_parity/
+          if-no-files-found: ignore
+
+  # Flutter compiles test files one after another, and that takes longer than
+  # running them, so the suite's time falls with the number of files a runner
+  # is given and not with its cores. `flutter test --total-shards` splits by
+  # test and still compiles every file in every shard, so each shard is handed
+  # its own files instead.
+  test:
+    name: test (shard ${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Run Tests
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: |
+          mapfile -t files < <(find test -name '*_test.dart' | LC_ALL=C sort | awk -v n="$SHARDS" -v i="$SHARD" 'NR % n == i')
+          echo "Shard $SHARD of $SHARDS: ${#files[@]} test files"
+          fvm flutter test "${files[@]}"
+
+  # Same flags as "Build Web Client" in deploy-web.yml, which ships the beta
+  # against the production Convex deployment instead of development.
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Build Web Client
+        run: fvm flutter build web --no-wasm-dry-run --dart-define=ICARUS_CLOUD_ENVIRONMENT=development
+
+      - name: Prepare Web Fonts
+        run: fvm dart run tool/prepare_web_fonts.dart build/web
+
+  convex:
+    needs: changes
+    if: needs.changes.outputs.convex == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+      # One preview name per run. Runs on main are not serialized, and a
+      # cancelled PR run still cleans up, so a name shared by PR or branch let
+      # one run deploy into, or delete, another run's preview. The job deletes
+      # its preview when it finishes, so previews never count against the team
+      # deployment quota after the run.
+      CONVEX_PREVIEW_NAME: typed-wrapper-contract-${{ github.run_id }}
+
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # Each desktop-stable-v* tag is a build we shipped (web deploys from the
+      # latest), holding the function spec its generated client was built
+      # from. Only the tagged trees are needed, not their history.
+      - name: Fetch shipped client tags
+        run: git fetch --no-tags --depth=1 origin '+refs/tags/desktop-stable-v*:refs/tags/desktop-stable-v*'
+
+      - name: Check shipped clients can still use the contract
+        run: |
+          node --test tool/check_convex_shipped_clients.test.mjs
+          node tool/check_convex_shipped_clients.mjs
+
+      - name: Require Convex preview deploy key
+        shell: bash
+        run: |
+          if [[ -z "$CONVEX_DEPLOY_KEY" ]]; then
+            echo "Add the CONVEX_PREVIEW_DEPLOY_KEY repository secret so CI can create an isolated contract deployment."
+            exit 1
+          fi
+
+      - name: Install Convex dependencies
+        run: npm ci
+
+      - name: Check Convex Types
+        run: npx tsc --noEmit
+
+      - name: Run Convex Tests
+        run: npm run test:convex
+
+      - name: Cache the Convex backend
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/convex/binaries
+          key: convex-local-backend-${{ runner.os }}-${{ hashFiles('tool/convex_cost/lib/backend.mjs') }}
+
+      # What Deploy Server runs before it deploys production, on this commit.
+      - name: Check the contract the production deploy checks
+        run: node tool/check_convex_deploy.mjs
+
+      # `--cmd` runs right after Convex claims the preview and before the push,
+      # so the preview URL is recorded even when typecheck or the push fails.
+      - name: Deploy isolated Convex contract
+        run: >-
+          npx convex deploy --preview-create "$CONVEX_PREVIEW_NAME" --typecheck enable
+          --cmd-url-env-var-name CONVEX_PREVIEW_URL
+          --cmd 'echo "CONVEX_PREVIEW_URL=$CONVEX_PREVIEW_URL" >> "$GITHUB_ENV"'
+
+      # Convex keeps previews for days by default and counts them against the
+      # team's deployment quota. Cap this one at an hour in case the delete
+      # below never runs (runner lost, job killed).
+      - name: Expire contract preview within an hour
+        if: always() && env.CONVEX_PREVIEW_URL != ''
+        shell: bash
+        run: |
+          name="${CONVEX_PREVIEW_URL#https://}"; name="${name%%.*}"
+          expires_at=$(( ($(date +%s) + 3600) * 1000 ))
+          curl --fail-with-body -sS -X PATCH \
+            -H "Authorization: Bearer $CONVEX_DEPLOY_KEY" \
+            -H "Content-Type: application/json" \
+            -d "{\"expiresAt\": $expires_at}" \
+            "https://api.convex.dev/v1/deployments/$name"
+
+      - name: Compare fresh scrubbed contract
+        run: |
+          npm run snapshot:convex-contract:check
+          npm run audit:convex-contract
+          git diff --exit-code -- convex/function_spec.json convex/error_codes.json convex/_generated
+
+      # The preview only exists for this run's contract check. A preview deploy
+      # key may delete preview deployments in its own project.
+      - name: Delete contract preview
+        if: always() && env.CONVEX_PREVIEW_URL != ''
+        shell: bash
+        run: |
+          name="${CONVEX_PREVIEW_URL#https://}"; name="${name%%.*}"
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $CONVEX_DEPLOY_KEY" \
+            "https://api.convex.dev/v1/deployments/$name/delete"
+          echo "Deleted Convex preview $name"
+
+  # What the common cloud flows cost on a real Convex backend (bytes read,
+  # live query re-runs, write conflicts), against tool/convex_cost/budgets.json.
+  # The backend runs on the runner: no deployment, no secrets.
+  cost:
+    needs: changes
+    if: needs.changes.outputs.cost == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Convex dependencies
+        run: npm ci
+
+      # The release is pinned in tool/convex_cost/lib/backend.mjs.
+      - name: Cache the Convex backend
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/convex/binaries
+          key: convex-local-backend-${{ runner.os }}-${{ hashFiles('tool/convex_cost/lib/backend.mjs') }}
+
+      - name: Check Convex cost budgets
+        run: node tool/convex_cost/run.mjs
+
+  presence-worker:
+    needs: changes
+    if: needs.changes.outputs.presence == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: presence
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: presence/package-lock.json
+
+      - name: Install Presence Worker Dependencies
+        run: npm ci
+
+      - name: Typecheck Presence Worker
+        run: npm run typecheck
+
+      # Runs the Worker and its Durable Object in the real Workers runtime.
+      - name: Test Presence Worker
+        run: npm test
+
+  # The generated Convex client and the gates around it.
+  client-contract:
+    needs: changes
+    if: needs.changes.outputs.contract == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          # The contract gate records the merge base with origin/main.
+          # Fetch all branch history so that ref exists on PR and push runs.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Validate Convex Client Contract Gate
+        working-directory: tool/convex_client_gauntlet
+        run: |
+          fvm dart pub get
+          fvm dart test
+          # Analyze this package only. The nested runtime fixtures are separate
+          # Flutter packages, validated by the workload step below after their
+          # own dependencies have been resolved.
+          fvm dart analyze bin lib test
+
+      - name: Validate Icarus Convex Generator
+        working-directory: tool/icarus_convex_codegen
+        run: |
+          fvm dart pub get
+          fvm dart analyze
+          fvm dart test
+
+      - name: Validate Protocol V3 Gauntlet Workload
+        working-directory: tool/convex_client_gauntlet/runtime
+        run: |
+          fvm flutter pub get
+          fvm dart analyze lib test tool
+          fvm flutter test test/workload_test.dart
+
+      - name: Reject Generated Client Drift
+        run: |
+          fvm dart run tool/icarus_convex_codegen/bin/generate.dart
+          fvm dart run tool/icarus_convex_codegen/bin/generate.dart
+          git diff --exit-code -- lib/collab/generated
+
+  native-bridge:
+    needs: changes
+    if: needs.changes.outputs.bridge == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - name: Test Native Convex Bridge
+        run: |
+          cargo test --manifest-path third_party/convex_flutter/rust/Cargo.toml
+          cargo test --manifest-path third_party/convex_rs/Cargo.toml
+
+  # The save-path gauntlet in tool/sync_gauntlet: three seeds of a user
+  # editing cloud strategies through the app's own op queue, Hive outbox,
+  # repository and native client, while answers are lost, delayed and
+  # repeated, the network drops, the native client reconnects, the token is
+  # refused and refreshed, a teammate edits and deletes the same items, and
+  # the process dies with a batch in flight. At every check the sync chip
+  # must tell the truth: synced means the outbox is empty and the server
+  # holds every edit; anything else must list each edit the server lacks,
+  # kept in the outbox. It runs against a throwaway local Convex deployment
+  # and signs in with tokens from an issuer made for the run, so it needs no
+  # secrets and reaches no cloud deployment.
+  gauntlet:
+    needs: changes
+    if: needs.changes.outputs.gauntlet == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Cargo build scripts and npm packages run here: no write token, none
+    # left in .git.
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Convex dependencies
+        run: npm ci
+
+      - uses: ./.github/actions/setup-flutter
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: third_party/convex_flutter/rust
+
+      # The test loads this library through
+      # FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR instead of an app bundle.
+      - name: Build Native Convex Bridge
+        run: cargo build --release --locked --manifest-path third_party/convex_flutter/rust/Cargo.toml
+
+      - name: Run Gauntlet
+        env:
+          FLUTTER: fvm flutter
+          GAUNTLET_REPORT: ${{ runner.temp }}/gauntlet-report.json
+        run: node tool/convex_client_gauntlet/runtime/tool/run_with_local_deployment.mjs
+
+      - name: Upload Gauntlet Report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gauntlet-report-${{ env.HEAD_SHA }}
+          path: ${{ runner.temp }}/gauntlet-report.json
+          if-no-files-found: ignore
+
+  # The tests that load data an older version wrote, or check what this one
+  # writes: the .ica fixtures, the Hive store and its adapters, migrations,
+  # and the outboxes. They are in the test lane too; this job is the one a
+  # ci: line can't drop.
+  integrity:
+    needs: changes
+    if: needs.changes.outputs.integrity == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: ./.github/actions/setup-flutter
+
+      # failglob: a pattern that matches nothing fails the job instead of
+      # quietly testing less.
+      - name: Run Library Integrity Tests
+        shell: bash
+        run: |
+          shopt -s failglob
+          fvm flutter test \
+            test/strategy_integrity_test.dart \
+            test/canvas_compatibility_fixture_test.dart \
+            test/strategy_folder_import_test.dart \
+            test/strategy_import_version_guard_test.dart \
+            test/strategy_folders_test.dart \
+            test/image_file_name_test.dart \
+            test/providers/move_to_cloud_provider_test.dart \
+            test/hive_*_test.dart \
+            test/*_migration_test.dart \
+            test/durable_*_version_test.dart \
+            test/library_rows/*_test.dart \
+            test/local_library_*_test.dart
+
+  # Desktop builds cut view cones with native/height (C++), the web build with
+  # the Dart code in lib/view_cone/. The tests below compare the two and skip
+  # without the library, so this job builds it, runs its ABI test, and fails
+  # if any of them skipped.
+  cones:
+    needs: changes
+    if: needs.changes.outputs.cones == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - name: Build Native Height Library
+        run: |
+          cmake -S native/height -B build/native-height -DIH_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native-height --parallel
+
+      - name: Test Native Height ABI
+        run: ctest --test-dir build/native-height --output-on-failure --no-tests=error
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Compare Dart And Native Cones
+        shell: bash
+        env:
+          REPORT: ${{ runner.temp }}/cones.json
+        run: |
+          export ICARUS_SVG_NATIVE_LIBRARY="$PWD/build/native-height/libicarus_height.so"
+          fvm flutter test --file-reporter "json:$REPORT" \
+            test/svg_cone_exact_test.dart \
+            test/map_door_cones_test.dart \
+            test/svg_height_native_test.dart \
+            test/view_cone_agent_anchor_test.dart
+          node -e '
+            const events = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map(JSON.parse);
+            const names = new Map(events.filter((e) => e.type === "testStart").map((e) => [e.test.id, e.test.name]));
+            const done = events.filter((e) => e.type === "testDone" && !e.hidden);
+            const skipped = done.filter((e) => e.skipped).map((e) => names.get(e.testID));
+            console.log(`${done.length} tests, ${skipped.length} skipped`);
+            for (const name of skipped) console.log(`::error::Skipped: ${name}`);
+            if (done.length === 0 || skipped.length > 0) process.exit(1);
+          ' "$REPORT"
+
+  linux-build:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev xvfb
+
+      - uses: ./.github/actions/setup-flutter
+
+      # Cargokit builds the Rust bridge into the plugin's build folder. Its
+      # compiled dependencies are cached; the bridge crate itself rebuilds.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: third_party/convex_flutter/rust -> ../../../build/linux/x64/release/plugins/convex_flutter/cargokit_build
+
+      - name: Build Linux Client
+        run: fvm flutter build linux --no-tree-shake-icons --dart-define=ICARUS_CLOUD_ENVIRONMENT=development
+
+      - name: Check The Library Engine Ships
+        run: test -s build/linux/x64/release/bundle/lib/libsqlite3.so
+
+      - name: Open A Library Store In A Release Build
+        run: |
+          fvm flutter build linux --release -t tool/library_store_probe.dart
+          dir=$(mktemp -d)
+          for run in 1 2; do
+            ICARUS_STORE_PROBE_DIR="$dir" xvfb-run -a build/linux/x64/release/bundle/icarus
+            cat "$dir/probe.txt"
+          done
+          grep -q 'on SQLite .* revision 3,' "$dir/probe.txt"
+
+  # Builds the Windows installer the way a release does and upgrades the last
+  # public release to it, then rolls back.
+  windows-build:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - name: Test Release Safety Policy
+        run: powershell -ExecutionPolicy Bypass -File scripts/test_release_safety.ps1
+
+      - name: Validate PowerShell Scripts
+        run: |
+          $parseErrors = @(
+            Get-ChildItem -Path scripts, installer -Filter "*.ps1" -File | ForEach-Object {
+              $tokens = $null
+              $parseFileErrors = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile(
+                $_.FullName,
+                [ref]$tokens,
+                [ref]$parseFileErrors
+              )
+              $parseFileErrors
+            }
+          )
+
+          if ($parseErrors.Count -gt 0) {
+            throw "PowerShell parse errors: $($parseErrors.Message -join ', ')"
+          }
+
+      - name: Test Release Signing Gates
+        shell: powershell
+        run: ./scripts/test_release_signing.ps1
+
+      - uses: ./.github/actions/setup-flutter
+
+      # Cargokit builds the Rust bridge into the plugin's build folder. Its
+      # compiled dependencies are cached; the bridge crate itself rebuilds.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: third_party/convex_flutter/rust -> ../../../build/windows/x64/plugins/convex_flutter/cargokit_build
+
+      - name: Start Reading WebView2 Runtime
+        run: |
+          Start-Process -FilePath powershell -WindowStyle Hidden -ArgumentList @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass",
+            "-File", "`"$PWD\scripts\read_webview2_runtime.ps1`"",
+            "-ResultPath", "`"$env:RUNNER_TEMP\webview2-read-ahead.json`""
+          )
+
+      - name: Build Windows Client
+        run: fvm flutter build windows --no-tree-shake-icons --dart-define=ICARUS_CLOUD_ENVIRONMENT=development
+
+      - name: Check The Library Engine Ships
+        run: |
+          if (-not (Test-Path build/windows/x64/runner/Release/sqlite3.dll)) {
+            throw "sqlite3.dll is not in the Windows build"
+          }
+
+      - name: Build Windows Installer
+        run: powershell -ExecutionPolicy Bypass -File installer/build_installer.ps1 -Configuration Release
+
+      - name: Test Public Upgrade And Rollback
+        run: |
+          $installer = Get-ChildItem -Path build/installer -Filter 'icarus-setup-*.exe' |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if ($null -eq $installer) {
+            throw "Release-candidate installer was not built."
+          }
+          powershell -ExecutionPolicy Bypass -File scripts/test_online_beta_windows_upgrade.ps1 `
+            -ReleaseCandidateInstaller $installer.FullName `
+            -BackgroundReadAheadResult "$env:RUNNER_TEMP\webview2-read-ahead.json"
+
+      - name: Upload Windows Release Candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: icarus-windows-rc-${{ env.HEAD_SHA }}
+          path: |
+            build/installer/icarus-setup-*.exe
+            ${{ runner.temp }}/icarus-online-beta-windows-smoke/evidence.json
+          if-no-files-found: error
+
+      - name: Open A Library Store In A Release Build
+        run: |
+          fvm flutter build windows --release -t tool/library_store_probe.dart
+          $dir = Join-Path $env:RUNNER_TEMP 'icarus-store-probe'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $env:ICARUS_STORE_PROBE_DIR = $dir
+          foreach ($run in 1..2) {
+            $probe = Start-Process -FilePath build/windows/x64/runner/Release/icarus.exe -PassThru
+            if (-not $probe.WaitForExit(120000)) {
+              $probe.Kill()
+              throw "the store probe did not finish"
+            }
+            Get-Content (Join-Path $dir 'probe.txt')
+          }
+          if (-not (Select-String -Path (Join-Path $dir 'probe.txt') -Pattern 'on SQLite .* revision 3,' -Quiet)) {
+            throw "the release build did not reopen its library store"
+          }
+
+  # The suite on the platform we ship, for the same changes as windows-build.
+  windows-test:
+    name: windows-test (shard ${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TESTED_SHA }}
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Run Tests
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        run: |
+          $all = @(git ls-files 'test/*_test.dart' | Sort-Object)
+          $files = @(for ($n = 0; $n -lt $all.Count; $n++) { if ($n % [int]$env:SHARDS -eq [int]$env:SHARD) { $all[$n] } })
+          Write-Host "Shard $env:SHARD of $($env:SHARDS): $($files.Count) of $($all.Count) test files"
+          fvm flutter test @files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test Native Convex Bridge
+        if: needs.changes.outputs.bridge == 'true' && matrix.shard == 0
+        run: |
+          cargo test --manifest-path third_party/convex_flutter/rust/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path third_party/convex_rs/Cargo.toml

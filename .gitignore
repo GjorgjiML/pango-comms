@@ -1,0 +1,87 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.stfolder/
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+node_modules/
+tmp/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/dist/
+release/out/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# FVM Version Cache
+.fvm/
+
+# Local environment files
+.env
+.env.local
+
+# Cached ffmpeg download for video export packaging (scripts/fetch_ffmpeg.ps1)
+windows/.ffmpeg-cache/
+
+# Local investigation/benchmark evidence (may contain user strategy renders)
+/artifacts/
+
+# Built from lib/l10n/*.arb by flutter gen-l10n (pubspec `generate: true`).
+lib/l10n/generated/
+
+# Local match videos, sample VODs, and secrets. Never commit these.
+/Vods/
+/vods1080p/
+/vods/
+sidecar/samples/*
+!sidecar/samples/README.md
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.avi
+*.m4v
+*.wmv
+*.flv
+*.mpeg
+*.mpg
+*.m2ts
+*.vrf
+hf_token
+**/hf_token

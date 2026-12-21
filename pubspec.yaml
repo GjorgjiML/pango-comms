@@ -1,0 +1,58 @@
+name: pango
+description: "Pango Comms. Local VOD and comms review."
+
+publish_to: "none"
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.3 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  flutter_riverpod: ^2.6.1
+  json_annotation: ^4.9.0
+  file_picker: ^9.0.0
+  window_manager: ^0.4.3
+  url_launcher: ^6.3.1
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  desktop_drop: ^0.6.0
+  archive: ^4.0.7
+  shadcn_ui: ^0.40.3
+  crypto: ^3.0.7
+  lucide_icons_flutter: 3.1.25
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_video: ^1.0.7
+  pdf: ^3.11.3
+
+dependency_overrides:
+  # Vendored so the macOS drop view stops replacing the cursor.
+  desktop_drop:
+    path: packages/desktop_drop
+  # Vendored so every ShadButton can press.
+  shadcn_ui:
+    path: packages/shadcn_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: ^2.4.14
+  json_serializable: ^6.9.3
+  flutter_lints: ^3.0.0
+
+flutter:
+  fonts:
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest.ttf
+  assets:
+    - assets/manifest.json
+    - assets/logo.png
+    - assets/fonts/Onest.ttf
+    - assets/maps/thumbnails/
+
+  uses-material-design: true

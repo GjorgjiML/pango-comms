@@ -1,0 +1,7 @@
+analyzer:
+  exclude:
+    - build/**
+    - windows/**
+    - packages/shadcn_ui/**
+    - packages/desktop_drop/**
+include: package:flutter_lints/flutter.yaml
