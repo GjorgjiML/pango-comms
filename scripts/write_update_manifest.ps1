@@ -48,13 +48,16 @@ $manifest = [ordered]@{
 
 $latestPath = Join-Path $out 'latest.json'
 $sumsPath = Join-Path $out 'SHA256SUMS.txt'
-($manifest | ConvertTo-Json -Depth 4) + "`n" | Set-Content -LiteralPath $latestPath -Encoding utf8 -NoNewline
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$latestJson = ($manifest | ConvertTo-Json -Depth 4) + "`n"
+[System.IO.File]::WriteAllText($latestPath, $latestJson, $utf8NoBom)
 
 $stableName = 'PangoComms-Setup.exe'
-@(
+$sumsText = @(
   "$hash  $versionedName"
   "$hash  $stableName"
-) | Set-Content -LiteralPath $sumsPath -Encoding ascii
+) -join "`n"
+[System.IO.File]::WriteAllText($sumsPath, $sumsText + "`n", $utf8NoBom)
 
 Write-Host "sha256=$hash"
 Write-Host "size=$size"

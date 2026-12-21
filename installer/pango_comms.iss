@@ -24,7 +24,8 @@
 #endif
 
 #define AppName "Pango Comms"
-#define AppPublisher "Pango Comms"
+#define AppPublisher "Gjorgji Mladenovski (Pango Coach)"
+#define AppCopyright "Copyright (C) 2026 Gjorgji Mladenovski - Pango Coach"
 #define AppExeName "pango.exe"
 #define AppId "PangoComms"
 #define InstallDirName "Pango Comms"
@@ -35,13 +36,14 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
+AppCopyright={#AppCopyright}
 AppPublisherURL=https://pango-coach.app
 AppSupportURL=https://github.com/GjorgjiML/pango-comms
 DefaultDirName={localappdata}\Programs\{#InstallDirName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
-InfoBeforeFile=..\NOTICE
+InfoBeforeFile=NOTICE.txt
 OutputDir={#OutputDir}
 OutputBaseFilename=PangoComms-Setup-{#AppVersion}
 SetupIconFile={#AppIcon}
@@ -56,6 +58,7 @@ UninstallDisplayIcon={app}\{#AppExeName}
 UninstallDisplayName={#AppName}
 VersionInfoVersion={#AppVersion}.{#AppBuildNumber}
 VersionInfoCompany={#AppPublisher}
+VersionInfoCopyright={#AppCopyright}
 VersionInfoDescription={#AppName} Setup
 VersionInfoProductName={#AppName}
 VersionInfoProductVersion={#AppVersion}
@@ -88,7 +91,7 @@ Source: "{#SidecarDir}\src\*"; DestDir: "{app}\sidecar\src"; Flags: ignoreversio
 Source: "{#SidecarDir}\vocab\*"; DestDir: "{app}\sidecar\vocab"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Licence notices next to the app.
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "NOTICE.txt"; DestDir: "{app}"; DestName: "NOTICE"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"

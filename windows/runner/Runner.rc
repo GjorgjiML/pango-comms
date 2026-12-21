@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Pango Comms" "\0"
+            VALUE "CompanyName", "Gjorgji Mladenovski (Pango Coach)" "\0"
             VALUE "FileDescription", "Pango Comms" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "pango" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Pango Comms. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Gjorgji Mladenovski - Pango Coach. All rights reserved." "\0"
             VALUE "OriginalFilename", "pango.exe" "\0"
             VALUE "ProductName", "Pango Comms" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
