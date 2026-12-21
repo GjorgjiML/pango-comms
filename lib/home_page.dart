@@ -6,6 +6,8 @@ import 'package:pango/pango/assets/assets_controller.dart';
 import 'package:pango/pango/assets/downloads_pill.dart';
 import 'package:pango/pango/match_review/review_match_button.dart';
 import 'package:pango/pango/match_review/vod_library_view.dart';
+import 'package:pango/pango/update/update_banner.dart';
+import 'package:pango/pango/update/update_controller.dart';
 import 'package:pango/widgets/window_chrome.dart';
 
 /// The first screen: folders, videos, and the weekly review.
@@ -22,6 +24,7 @@ class _PangoHomeState extends ConsumerState<PangoHome> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(assetsControllerProvider.notifier).startOnLaunch();
+      ref.read(updateControllerProvider.notifier).startOnLaunch();
     });
   }
 
@@ -45,6 +48,7 @@ class _PangoHomeState extends ConsumerState<PangoHome> {
               ],
             ),
           ),
+          UpdateBanner(),
           DownloadsBanner(),
           Expanded(child: VodLibraryView()),
         ],

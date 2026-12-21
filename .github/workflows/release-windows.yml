@@ -1,0 +1,318 @@
+name: Release Windows
+
+# Builds the Flutter Windows app, packs an Inno Setup installer, optionally
+# Authenticode-signs it (SignPath Foundation → PFX → unsigned), uploads to
+# Cloudflare R2 (https://downloads.pango-coach.app), and creates a GitHub Release.
+#
+# Secrets / vars: see docs/RELEASING.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_bump:
+        description: Version bump to apply before building.
+        type: choice
+        required: true
+        default: patch
+        options:
+          - none
+          - patch
+          - minor
+          - major
+      release_notes:
+        description: Release notes shown in latest.json and the GitHub Release.
+        type: string
+        required: false
+        default: ''
+      mandatory:
+        description: Mark the update as mandatory in latest.json.
+        type: boolean
+        required: true
+        default: false
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+  actions: write
+
+env:
+  FVM_HOME: ${{ github.workspace }}/.fvm_cache
+  DOWNLOAD_BASE_URL: https://downloads.pango-coach.app/windows/stable
+  R2_BUCKET: pango-comms-downloads
+  R2_PREFIX: windows/stable
+  SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+  SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+  SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+  SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+  SIGNPATH_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+  WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+  WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+  R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+  R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          VERSION_BUMP: ${{ github.event.inputs.version_bump || 'none' }}
+        run: |
+          $exact = $null
+          if ($env:EVENT_NAME -eq 'push' -and $env:REF_NAME -like 'v*') {
+            $exact = $env:REF_NAME
+          }
+          $args = @(
+            '-ExecutionPolicy', 'Bypass',
+            '-File', 'scripts/bump_version.ps1',
+            '-Bump', $env:VERSION_BUMP
+          )
+          if ($exact) { $args += @('-ExactVersion', $exact) }
+          & powershell @args
+          if ($LASTEXITCODE -ne 0) { throw "bump_version.ps1 failed" }
+
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+
+      - name: Analyze
+        run: fvm flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: fvm flutter test test/pango
+
+      - name: Build Windows Release
+        run: >
+          fvm flutter build windows --release
+          --dart-define=PANGO_UPDATE_FEED_URL=${{ env.DOWNLOAD_BASE_URL }}/latest.json
+
+      - name: Choose signing path
+        id: signing
+        run: |
+          $path = 'unsigned'
+          if (-not [string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN) -and
+              -not [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORGANIZATION_ID) -and
+              -not [string]::IsNullOrWhiteSpace($env:SIGNPATH_PROJECT_SLUG) -and
+              -not [string]::IsNullOrWhiteSpace($env:SIGNPATH_SIGNING_POLICY_SLUG)) {
+            $path = 'signpath'
+          }
+          elseif (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERT_PFX_BASE64) -and
+                  -not [string]::IsNullOrWhiteSpace($env:WINDOWS_CERT_PASSWORD)) {
+            $path = 'pfx'
+          }
+          "path=$path" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          if ($path -eq 'unsigned') {
+            Write-Host '::warning::No SignPath or PFX signing secrets configured. Shipping an unsigned installer and emitting build provenance attestations.'
+          }
+          else {
+            Write-Host "Signing path: $path"
+          }
+
+      - name: Sign Release binaries with PFX (before packaging)
+        if: steps.signing.outputs.path == 'pfx'
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'pango-windows.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          "PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $signtool = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+            Where-Object { $_.FullName -match '\\x64\\signtool.exe$' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if ($null -eq $signtool) { throw 'signtool.exe not found' }
+          "SIGNTOOL=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Get-ChildItem -Path 'build/windows/x64/runner/Release' -Include *.exe,*.dll -Recurse | ForEach-Object {
+            & $signtool.FullName sign /f $pfxPath /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 `
+              /tr http://timestamp.digicert.com /td SHA256 $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($_.FullName)" }
+          }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        run: powershell -ExecutionPolicy Bypass -File installer/build_installer.ps1 -Configuration Release
+
+      - name: Upload unsigned installer for SignPath
+        id: upload-unsigned
+        if: steps.signing.outputs.path == 'signpath'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pango-comms-unsigned-installer
+          path: build/installer/PangoComms-Setup-${{ steps.version.outputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign with SignPath Foundation
+        if: steps.signing.outputs.path == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'windows-installer' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: build/installer/signed
+
+      - name: Replace installer with SignPath output
+        if: steps.signing.outputs.path == 'signpath'
+        run: |
+          $signed = Get-ChildItem -Path build/installer/signed -Filter 'PangoComms-Setup-*.exe' -Recurse |
+            Select-Object -First 1
+          if ($null -eq $signed) {
+            throw 'SignPath did not return a signed PangoComms-Setup-*.exe'
+          }
+          $versioned = Join-Path 'build/installer' "PangoComms-Setup-${{ steps.version.outputs.version }}.exe"
+          Copy-Item -LiteralPath $signed.FullName -Destination $versioned -Force
+          Copy-Item -LiteralPath $versioned -Destination 'build/installer/PangoComms-Setup.exe' -Force
+
+      - name: Sign installer with PFX
+        if: steps.signing.outputs.path == 'pfx'
+        run: |
+          Get-ChildItem -Path 'build/installer' -Filter 'PangoComms-Setup*.exe' | ForEach-Object {
+            & $env:SIGNTOOL sign /f $env:PFX_PATH /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 `
+              /tr http://timestamp.digicert.com /td SHA256 $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($_.FullName)" }
+          }
+          Remove-Item -LiteralPath $env:PFX_PATH -Force -ErrorAction SilentlyContinue
+
+      - name: Write latest.json and SHA256SUMS.txt
+        id: manifest
+        env:
+          NOTES: ${{ github.event.inputs.release_notes || '' }}
+          MANDATORY: ${{ github.event.inputs.mandatory || 'false' }}
+        run: |
+          $installer = Join-Path 'build/installer' "PangoComms-Setup-${{ steps.version.outputs.version }}.exe"
+          $args = @(
+            '-ExecutionPolicy', 'Bypass',
+            '-File', 'scripts/write_update_manifest.ps1',
+            '-InstallerPath', $installer,
+            '-Version', '${{ steps.version.outputs.version }}',
+            '-BuildNumber', '${{ steps.version.outputs.build }}',
+            '-Tag', '${{ steps.version.outputs.tag }}',
+            '-Notes', $env:NOTES,
+            '-DownloadBaseUrl', $env:DOWNLOAD_BASE_URL
+          )
+          if ($env:MANDATORY -eq 'true') { $args += '-Mandatory' }
+          & powershell @args
+          if ($LASTEXITCODE -ne 0) { throw 'write_update_manifest.ps1 failed' }
+
+      - name: Attest build provenance (unsigned builds)
+        if: steps.signing.outputs.path == 'unsigned'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            build/installer/PangoComms-Setup-${{ steps.version.outputs.version }}.exe
+            build/installer/PangoComms-Setup.exe
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pango-comms-windows-${{ steps.version.outputs.full }}
+          path: |
+            build/installer/PangoComms-Setup-${{ steps.version.outputs.version }}.exe
+            build/installer/PangoComms-Setup.exe
+            build/installer/latest.json
+            build/installer/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Upload to Cloudflare R2
+        id: r2
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:R2_ACCOUNT_ID) -or
+              [string]::IsNullOrWhiteSpace($env:R2_ACCESS_KEY_ID) -or
+              [string]::IsNullOrWhiteSpace($env:R2_SECRET_ACCESS_KEY)) {
+            Write-Host '::warning::R2 secrets missing (R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY). Skipping R2 upload; GitHub Release will still be created.'
+            "uploaded=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            return
+          }
+          python -m pip install --quiet 'awscli==1.37.0'
+          $env:AWS_ACCESS_KEY_ID = $env:R2_ACCESS_KEY_ID
+          $env:AWS_SECRET_ACCESS_KEY = $env:R2_SECRET_ACCESS_KEY
+          $env:AWS_DEFAULT_REGION = 'auto'
+          $endpoint = "https://$($env:R2_ACCOUNT_ID).r2.cloudflarestorage.com"
+          $prefix = "$($env:R2_BUCKET)/$($env:R2_PREFIX)"
+          $version = '${{ steps.version.outputs.version }}'
+          $files = @(
+            @{ Local = "build/installer/PangoComms-Setup-$version.exe"; Key = "PangoComms-Setup-$version.exe"; Cache = 'public, max-age=31536000, immutable' },
+            @{ Local = 'build/installer/PangoComms-Setup.exe'; Key = 'PangoComms-Setup.exe'; Cache = 'no-cache, max-age=0' },
+            @{ Local = 'build/installer/SHA256SUMS.txt'; Key = 'SHA256SUMS.txt'; Cache = 'no-cache, max-age=0' },
+            @{ Local = 'build/installer/latest.json'; Key = 'latest.json'; Cache = 'no-cache, max-age=0' }
+          )
+          foreach ($f in $files) {
+            aws s3 cp $f.Local "s3://$prefix/$($f.Key)" `
+              --endpoint-url $endpoint `
+              --cache-control $f.Cache `
+              --only-show-errors
+            if ($LASTEXITCODE -ne 0) { throw "R2 upload failed for $($f.Key)" }
+          }
+          "uploaded=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "Published feed: $($env:DOWNLOAD_BASE_URL)/latest.json"
+          Write-Host "Installer: $($env:DOWNLOAD_BASE_URL)/PangoComms-Setup-$version.exe"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.inputs.release_notes || '' }}
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          $version = '${{ steps.version.outputs.version }}'
+          $notes = $env:NOTES
+          if ([string]::IsNullOrWhiteSpace($notes)) {
+            $notes = "Pango Comms $version Windows installer."
+          }
+          $installer = "build/installer/PangoComms-Setup-$version.exe"
+          $sums = 'build/installer/SHA256SUMS.txt'
+          $existing = gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existing) {
+            gh release upload $tag $installer $sums --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed' }
+          }
+          else {
+            gh release create $tag $installer $sums `
+              --title "Pango Comms $version" `
+              --notes $notes `
+              --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
+          }
+
+      - name: Commit version bump
+        if: github.event_name == 'workflow_dispatch' && steps.version.outputs.changed == 'True'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add pubspec.yaml
+          git commit -m "chore(release): Windows ${{ steps.version.outputs.full }}"
+          git push origin HEAD:${{ github.ref_name }}
+          if ($LASTEXITCODE -ne 0) { throw 'Could not push version commit' }
+
+      - name: Summary
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          @"
+          ## Windows release $version
+
+          - Signing: `${{ steps.signing.outputs.path }}`
+          - R2 upload: `${{ steps.r2.outputs.uploaded }}`
+          - Installer: ``PangoComms-Setup-$version.exe``
+          - Feed: ``${{ env.DOWNLOAD_BASE_URL }}/latest.json``
+          - SHA-256: `${{ steps.manifest.outputs.sha256 }}`
+          "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append

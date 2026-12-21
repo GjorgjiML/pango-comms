@@ -16,6 +16,7 @@ import 'package:pango/pango/assets/assets_controller.dart';
 import 'package:pango/pango/match_review/match_review_setup.dart'
     show formatBytes;
 import 'package:pango/pango/pango_strings.dart';
+import 'package:pango/pango/update/update_banner.dart';
 import 'package:pango/widgets/loading_spinner.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -182,6 +183,8 @@ class _DownloadsPanelState extends ConsumerState<DownloadsPanel> {
                         onPressed: _check,
                         child: const Text(PangoStrings.checkFiles),
                       ),
+                      const SizedBox(width: 8),
+                      const CheckForUpdatesButton(),
                       const Spacer(),
                       Text(PangoStrings.autoDownload, style: muted),
                       const SizedBox(width: 8),

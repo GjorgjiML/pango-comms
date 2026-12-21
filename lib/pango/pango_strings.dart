@@ -218,6 +218,19 @@ abstract final class PangoStrings {
       'Rounds scoring under $score are marked red on the comms dashboard. Amber runs 15 points above that.';
   static const openDownloads = 'Open downloads';
 
+  // App updates (Windows installer feed)
+  static const checkForUpdates = 'Check for updates';
+  static const updateChecking = 'Checking…';
+  static const updateUpToDate = 'Pango Comms is up to date.';
+  static String updateAvailable(String version) =>
+      'Pango Comms $version is ready to install.';
+  static String updateDownloading(int pct) => 'Downloading update… $pct%';
+  static const updateApplying = 'Installing update…';
+  static const updateNow = 'Update now';
+  static const updateLater = 'Later';
+  static const updateNoNotes = 'A newer build is available.';
+  static const updateFailed = 'The update could not finish.';
+
   static const videos = 'Videos';
   static const videoMissing = 'That video file is no longer where it was.';
   static const removeVideo = 'Remove';
