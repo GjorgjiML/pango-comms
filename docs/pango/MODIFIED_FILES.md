@@ -11,3 +11,7 @@ Pango is now a standalone Windows app. The Icarus editor, library, replay viewer
 | `windows/runner/main.cpp`, `windows/runner/Runner.rc` | Window and product name Pango Comms. App-link handling removed. |
 | `windows/runner/resources/app_icon.ico` | Replaced the Icarus icon with the Pango Comms headset mark. |
 | `LICENSE`, `NOTICE` | Kept. |
+
+Pango packaging (new, not upstream): `installer/`, `lib/pango/update/`,
+`.github/workflows/release-windows.yml`, `docs/RELEASING.md`, and the bump /
+manifest helpers under `scripts/`.

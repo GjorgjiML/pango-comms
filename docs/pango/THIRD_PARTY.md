@@ -71,7 +71,7 @@ YOLOX-tiny was not installed. The PyPI package pins `onnxruntime==1.8.0`, which 
 | media_kit_libs_video / media_kit_libs_windows_video | 1.0.7 / 1.0.11 | native libs | MIT | yes | The Windows build downloads `mpv-dev-x86_64-20230924-git-652a1dd.7z` from media-kit/libmpv-win32-video-build (MD5-checked by its CMake) and ANGLE from alexmercerind/flutter-windows-ANGLE-OpenGL-ES. libmpv and its FFmpeg are LGPL builds; ship them as separate DLLs (they are) with their licence notices. |
 | media_kit_libs_{android,ios,macos,linux} | 1.3.8 / 1.1.4 / 1.1.4 / 1.2.1 | other platforms (unused) | MIT | no (Windows only) | Pulled in by media_kit_libs_video. |
 | wakelock_plus (+ platform_interface) | 1.5.2 / 1.7.0 | keeps the screen on during playback (media_kit dependency) | BSD-3-Clause | yes | |
-| package_info_plus (+ platform_interface) | 9.0.1 / 3.2.1 | media_kit dependency | BSD-3-Clause | yes | |
+| package_info_plus (+ platform_interface) | 9.0.1 / 3.2.1 | media_kit dependency; Windows auto-updater reads the running build number | BSD-3-Clause | yes | Direct dependency for `lib/pango/update/`. |
 | safe_local_storage | 2.0.7 | media_kit dependency | MIT | yes | |
 | synchronized | 3.6.1+1 | media_kit dependency | MIT | yes | |
 | universal_platform | 1.1.0 | media_kit dependency | MIT | yes | |
