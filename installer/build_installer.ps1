@@ -7,12 +7,16 @@
 param(
   [ValidateSet('Debug', 'Profile', 'Release')]
   [string]$Configuration = 'Release',
-  [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
+  [string]$RepoRoot,
   [string]$InnoSetupCompiler
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
+  $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+}
 
 function Get-PubspecVersion {
   param([string]$Path)
