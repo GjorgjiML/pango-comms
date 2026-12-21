@@ -1,0 +1,168 @@
+---
+import { INSTALLER_URL, LATEST_JSON_URL, RELEASES_URL } from '../lib/downloads';
+---
+
+{/* Shared client script: fills every [data-field] / [data-download-cta] on the page. */}
+<script is:inline define:vars={{ latestUrl: LATEST_JSON_URL, installerUrl: INSTALLER_URL, releasesUrl: RELEASES_URL }}>
+  (function () {
+    var FALLBACK = {
+      version: 'Stable channel',
+      date: 'Not published yet',
+      size: 'See GitHub Releases',
+      sha256: 'Available when a release is published',
+      notes: '',
+      url: installerUrl,
+      status:
+        'No release metadata yet — use the stable installer link, or grab a build from GitHub Releases.',
+      heroVersion: 'Windows installer',
+    };
+
+    function setAll(name, value) {
+      document.querySelectorAll('[data-field="' + name + '"]').forEach(function (el) {
+        el.textContent = value;
+      });
+    }
+
+    function formatBytes(n) {
+      if (typeof n !== 'number' || !isFinite(n) || n < 0) return null;
+      if (n < 1024) return n + ' B';
+      var units = ['KB', 'MB', 'GB'];
+      var v = n;
+      var i = -1;
+      do {
+        v /= 1024;
+        i += 1;
+      } while (v >= 1024 && i < units.length - 1);
+      return v.toFixed(v >= 10 || i === 0 ? 0 : 1) + ' ' + units[i];
+    }
+
+    function formatDate(value) {
+      if (!value) return null;
+      var d = new Date(value);
+      if (Number.isNaN(d.getTime())) return String(value);
+      return d.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+    }
+
+    function pick(obj, keys) {
+      for (var i = 0; i < keys.length; i++) {
+        var parts = keys[i].split('.');
+        var cur = obj;
+        var ok = true;
+        for (var j = 0; j < parts.length; j++) {
+          if (cur == null || typeof cur !== 'object' || !(parts[j] in cur)) {
+            ok = false;
+            break;
+          }
+          cur = cur[parts[j]];
+        }
+        if (ok && cur != null && cur !== '') return cur;
+      }
+      return null;
+    }
+
+    function normalize(data) {
+      if (!data || typeof data !== 'object') return null;
+      var version = pick(data, ['version', 'tag', 'tag_name', 'name']);
+      var date = pick(data, [
+        'publishedAt',
+        'published_at',
+        'releaseDate',
+        'releasedAt',
+        'date',
+        'created_at',
+      ]);
+      var sizeRaw = pick(data, ['size', 'fileSize', 'file.size', 'bytes', 'assets.0.size']);
+      var sha256 = pick(data, [
+        'sha256',
+        'sha256sum',
+        'checksum',
+        'checksums.sha256',
+        'file.sha256',
+        'hash',
+      ]);
+      var notes = pick(data, ['notes', 'releaseNotes', 'body', 'changelog', 'description']);
+      var url = pick(data, [
+        'url',
+        'downloadUrl',
+        'download_url',
+        'file.url',
+        'installerUrl',
+        'browser_download_url',
+        'assets.0.browser_download_url',
+      ]);
+      var sizeNum = typeof sizeRaw === 'string' ? Number(sizeRaw) : sizeRaw;
+      var versionLabel = version ? String(version).replace(/^v/i, '') : null;
+      return {
+        version: versionLabel || FALLBACK.version,
+        date: formatDate(date) || FALLBACK.date,
+        size:
+          formatBytes(typeof sizeNum === 'number' ? sizeNum : NaN) ||
+          (typeof sizeRaw === 'string' ? sizeRaw : FALLBACK.size),
+        sha256: sha256 ? String(sha256) : FALLBACK.sha256,
+        notes: notes ? String(notes).trim() : '',
+        url: url ? String(url) : installerUrl,
+        status: versionLabel
+          ? 'Showing the current stable release from downloads.pango-coach.app.'
+          : FALLBACK.status,
+        heroVersion: versionLabel ? 'v' + versionLabel : FALLBACK.heroVersion,
+      };
+    }
+
+    function render(info) {
+      setAll('version', info.version);
+      setAll('date', info.date);
+      setAll('size', info.size);
+      setAll('sha256', info.sha256);
+      setAll('hero-version', info.heroVersion);
+
+      document.querySelectorAll('[data-download-cta]').forEach(function (cta) {
+        cta.setAttribute('href', info.url);
+      });
+
+      document.querySelectorAll('[data-release-notes]').forEach(function (wrap) {
+        var body = wrap.querySelector('[data-field="notes"]');
+        if (info.notes && body) {
+          body.textContent = info.notes;
+          wrap.hidden = false;
+        } else {
+          wrap.hidden = true;
+        }
+      });
+
+      document.querySelectorAll('[data-release-status]').forEach(function (el) {
+        el.textContent = info.status;
+      });
+
+      document.querySelectorAll('[data-fallback-link]').forEach(function (el) {
+        el.setAttribute('href', releasesUrl);
+      });
+    }
+
+    render({
+      version: '…',
+      date: '…',
+      size: '…',
+      sha256: '…',
+      notes: '',
+      url: installerUrl,
+      status: 'Fetching latest.json…',
+      heroVersion: 'Checking…',
+    });
+
+    fetch(latestUrl, { credentials: 'omit', cache: 'no-cache' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        render(normalize(data) || FALLBACK);
+      })
+      .catch(function () {
+        render(FALLBACK);
+      });
+  })();
+</script>

@@ -1,0 +1,130 @@
+---
+import { INSTALLER_URL } from '../lib/downloads';
+
+const links = [
+  { href: '#about', label: 'About' },
+  { href: '#showcase', label: 'Interface' },
+  { href: '#features', label: 'Features' },
+  { href: '#download', label: 'Download' },
+];
+---
+
+<header class="header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="Pango Comms home">
+      <img src="/logo.png" alt="" width="36" height="36" class="brand-logo" />
+      <span class="brand-text">
+        <span class="brand-name">Pango Comms</span>
+        <span class="brand-sub">Pango Coach</span>
+      </span>
+    </a>
+
+    <nav class="nav" aria-label="Primary">
+      {
+        links.map((link) => (
+          <a href={link.href}>{link.label}</a>
+        ))
+      }
+      <a
+        class="nav-ext"
+        href="https://github.com/GjorgjiML/pango-comms"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        GitHub
+      </a>
+    </nav>
+
+    <a class="btn btn-primary header-cta" href={INSTALLER_URL} data-download-cta
+      >Download for Windows</a
+    >
+  </div>
+</header>
+
+<style>
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    backdrop-filter: blur(16px);
+    background: rgba(7, 7, 10, 0.72);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    min-height: 4rem;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    text-decoration: none;
+    color: var(--text);
+    flex-shrink: 0;
+  }
+
+  .brand-logo {
+    border-radius: 9px;
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.25);
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .brand-name {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-sub {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .nav {
+    display: none;
+    align-items: center;
+    gap: 1.35rem;
+    margin-left: auto;
+  }
+
+  .nav a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 500;
+  }
+
+  .nav a:hover {
+    color: var(--text);
+  }
+
+  .nav-ext {
+    opacity: 0.85;
+  }
+
+  .header-cta {
+    margin-left: auto;
+    min-height: 2.4rem;
+    padding-inline: 1rem;
+    font-size: 0.88rem;
+  }
+
+  @media (min-width: 860px) {
+    .nav {
+      display: flex;
+    }
+
+    .header-cta {
+      margin-left: 0.5rem;
+    }
+  }
+</style>

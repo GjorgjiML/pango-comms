@@ -1,0 +1,137 @@
+---
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import LibraryMock from './mocks/LibraryMock.astro';
+import ReviewMock from './mocks/ReviewMock.astro';
+import CommsMock from './mocks/CommsMock.astro';
+
+const shotsDir = join(process.cwd(), 'public', 'screenshots');
+
+const shots = [
+  {
+    id: 'library',
+    file: 'library.png',
+    title: 'Video library & weekly dashboard',
+    caption:
+      'Home opens on the video library. Folders hold team VODs; an open folder shows mean call score, four focus cards, issues, and each week reviewed — with a weekly PDF export.',
+  },
+  {
+    id: 'review',
+    file: 'review.png',
+    title: 'VOD player, round scrubber & synced transcript',
+    caption:
+      'Match Review is three panes: rounds on the left, video with round marks on the scrubber in the center, and the playing round’s transcript on the right. Click a line to seek.',
+  },
+  {
+    id: 'comms',
+    file: 'comms.png',
+    title: 'Call score & four focus cards',
+    caption:
+      'The Comms view scores each round out of 100 and counts Positions, Abilities, Where to play, and Agent and place from the transcript — then exports a comms PDF.',
+  },
+].map((shot) => ({
+  ...shot,
+  hasPhoto: existsSync(join(shotsDir, shot.file)),
+}));
+---
+
+<section class="section showcase" id="showcase">
+  <div class="container">
+    <div class="section-head">
+      <p class="section-eyebrow">Interface</p>
+      <h2 class="section-title">App screenshots &amp; UI previews</h2>
+      <p class="section-lead">
+        Faithful previews of the Flutter screens shipping today. Drop real captures into
+        <code class="mono">website/public/screenshots/</code>
+        (<span class="mono">library.png</span>, <span class="mono">review.png</span>,
+        <span class="mono">comms.png</span>) and rebuild to replace these mockups.
+      </p>
+    </div>
+
+    <div class="shots">
+      {
+        shots.map((shot) => (
+          <figure class="shot card" id={`shot-${shot.id}`}>
+            <div class="shot-frame">
+              {shot.hasPhoto ? (
+                <img
+                  class="shot-photo"
+                  src={`/screenshots/${shot.file}`}
+                  alt={shot.title}
+                  loading="lazy"
+                  width="1600"
+                  height="1000"
+                />
+              ) : (
+                <div class="shot-mock" aria-hidden="true">
+                  {shot.id === 'library' && <LibraryMock />}
+                  {shot.id === 'review' && <ReviewMock />}
+                  {shot.id === 'comms' && <CommsMock />}
+                </div>
+              )}
+            </div>
+            <figcaption>
+              <h3>{shot.title}</h3>
+              <p>{shot.caption}</p>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .shots {
+    display: grid;
+    gap: 2rem;
+  }
+
+  .shot {
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .shot-frame {
+    background: #0a0a0e;
+    border-bottom: 1px solid var(--border);
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+  }
+
+  .shot-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+
+  .shot-mock {
+    width: 100%;
+    height: 100%;
+    padding: 0.85rem;
+  }
+
+  figcaption {
+    padding: 1.15rem 1.35rem 1.35rem;
+  }
+
+  figcaption h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
+  }
+
+  figcaption p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.93rem;
+  }
+
+  @media (max-width: 720px) {
+    .shot-frame {
+      aspect-ratio: 4 / 3;
+    }
+  }
+</style>

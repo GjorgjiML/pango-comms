@@ -1,0 +1,235 @@
+---
+const audience = [
+  {
+    title: 'VALORANT players',
+    body: 'Review your own POV VODs after a scrim or ranked block without scrubbing blindly for the round that mattered.',
+  },
+  {
+    title: 'IGLs',
+    body: 'See what the team actually said — plans, places, and vague calls — lined up with each round’s score and timeline.',
+  },
+  {
+    title: 'Coaches',
+    body: 'File matches into team folders, open a weekly dashboard, and export PDFs for the next review meeting.',
+  },
+];
+
+const steps = [
+  {
+    n: '01',
+    title: 'Drop in a match video',
+    body: 'Any file ffmpeg can read (MP4, MKV, MOV, WebM, AVI, and more). Pick the map, optional starting side, and comms track — then analyze on this PC.',
+  },
+  {
+    n: '02',
+    title: 'Rounds & scrubber marks',
+    body: 'The engine reads the HUD score and timer, finds every round, and marks them on the video scrubber so you can jump straight there.',
+  },
+  {
+    n: '03',
+    title: 'Synced VALORANT comms',
+    body: 'Team voice is transcribed with agent names, abilities, and map callouts biased in. Lines stay timestamped; click a line to seek the VOD.',
+  },
+  {
+    n: '04',
+    title: 'Scores, focus cards, PDFs',
+    body: 'Each round gets a call score out of 100. Four focus cards count Positions, Abilities, Where to play, and Agent and place. Folders roll up into a weekly dashboard with weekly and comms PDF exports.',
+  },
+];
+---
+
+<section class="section about" id="about">
+  <div class="container">
+    <div class="section-head about-head">
+      <p class="section-eyebrow">What Pango Comms is about</p>
+      <h2 class="section-title">Local VOD and team-comms review for VALORANT</h2>
+      <p class="section-lead">
+        Pango Comms is a free, open-source Windows desktop app in the
+        <a href="https://app.pango-coach.app" target="_blank" rel="noopener noreferrer"
+          >Pango Coach</a
+        > ecosystem. It is built for players, IGLs, and coaches who review scrims and matches after
+        the game — not live overlays, not cloud uploads.
+      </p>
+    </div>
+
+    <div class="audience">
+      {
+        audience.map((item) => (
+          <article class="card audience-card">
+            <h3>{item.title}</h3>
+            <p>{item.body}</p>
+          </article>
+        ))
+      }
+    </div>
+
+    <div class="local-banner card">
+      <div>
+        <h3>Why it’s 100% local</h3>
+        <p>
+          VODs, audio, and transcripts never leave your PC. Match data lives in
+          <code class="mono">%LOCALAPPDATA%\IcarusPango</code> — analyses, VOD copies, models, and
+          settings. Network use is only for user-initiated, checksummed model downloads and checking
+          for app updates. Nothing is uploaded for processing.
+        </p>
+      </div>
+      <ul>
+        <li>No cloud VOD or transcript upload</li>
+        <li>Original video files stay where you left them</li>
+        <li>Speech &amp; comms models download once onto this machine</li>
+      </ul>
+    </div>
+
+    <div class="workflow">
+      <h3 class="workflow-title">From drop-in VOD to weekly PDF</h3>
+      <ol class="workflow-steps">
+        {
+          steps.map((step) => (
+            <li class="card workflow-step">
+              <span class="step-n">{step.n}</span>
+              <div>
+                <h4>{step.title}</h4>
+                <p>{step.body}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about-head {
+    max-width: 44rem;
+  }
+
+  .audience {
+    display: grid;
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+  }
+
+  .audience-card {
+    padding: 1.2rem 1.3rem;
+  }
+
+  .audience-card h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .audience-card p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .local-banner {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.4rem 1.45rem;
+    margin: 1rem 0 2.25rem;
+    border-color: rgba(52, 211, 153, 0.22);
+    background:
+      linear-gradient(135deg, rgba(52, 211, 153, 0.07), transparent 45%),
+      var(--surface);
+  }
+
+  .local-banner h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.1rem;
+    letter-spacing: -0.02em;
+  }
+
+  .local-banner p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  .local-banner ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .local-banner li {
+    position: relative;
+    padding-left: 1.15rem;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+  }
+
+  .local-banner li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.45rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--ally);
+  }
+
+  .workflow-title {
+    margin: 0 0 1rem;
+    font-size: 1.15rem;
+    letter-spacing: -0.02em;
+  }
+
+  .workflow-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .workflow-step {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 1rem;
+    padding: 1.15rem 1.25rem;
+    align-items: start;
+  }
+
+  .step-n {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--primary-bright);
+    padding-top: 0.15rem;
+  }
+
+  .workflow-step h4 {
+    margin: 0 0 0.35rem;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+  }
+
+  .workflow-step p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.93rem;
+  }
+
+  @media (min-width: 800px) {
+    .audience {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .local-banner {
+      grid-template-columns: 1.4fr 1fr;
+      align-items: center;
+    }
+
+    .workflow-steps {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

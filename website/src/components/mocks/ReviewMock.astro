@@ -1,0 +1,267 @@
+---
+import './mock-window.css';
+---
+
+<div class="win">
+  <div class="chrome">
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <div class="title">Match Review · Haven · Round 12</div>
+  </div>
+  <div class="rev-body">
+    <aside class="rounds">
+      <div class="pane-label">Rounds</div>
+      <div class="r active"><b>12</b><span>6–5</span><i class="won">Won</i><em>Full</em></div>
+      <div class="r"><b>11</b><span>5–5</span><i class="lost">Lost</i><em>Eco</em></div>
+      <div class="r"><b>10</b><span>5–4</span><i class="won">Won</i><em>Force</em></div>
+      <div class="r"><b>9</b><span>4–4</span><i class="won">Won</i><em>Full</em></div>
+      <div class="r"><b>8</b><span>3–4</span><i class="lost">Lost</i><em>Full</em></div>
+      <div class="r low"><b>7</b><span>3–3</span><i class="won">Won</i><em>Pistol</em></div>
+    </aside>
+    <div class="center">
+      <div class="tabs"><span class="on">Video</span><span>Comms</span></div>
+      <div class="video">
+        <div class="hud"><b class="ally">6</b><span>1:24</span><b class="enemy">5</b></div>
+        <div class="play"></div>
+        <div class="scrub">
+          <i style="left:7%"></i><i style="left:16%"></i><i style="left:26%"></i>
+          <i style="left:37%"></i><i style="left:47%"></i><i class="now" style="left:58%"></i>
+          <i style="left:69%"></i><i style="left:80%"></i><i style="left:91%"></i>
+        </div>
+        <div class="time">18:42 / 41:05</div>
+      </div>
+    </div>
+    <aside class="transcript">
+      <div class="pane-label">Comms · Round 12</div>
+      <p class="line"><span class="spk s1">IGL</span><em>0:42</em> default A, watch mid</p>
+      <p class="line on"><span class="spk s2">Entry</span><em>1:04</em> two B main one lit for 80</p>
+      <p class="line dim"><span class="spk s3">Smoke</span><em>1:11</em> smoke CT, I flash</p>
+      <p class="line"><span class="spk s1">IGL</span><em>1:18</em> swing with me Heaven</p>
+      <p class="line"><span class="spk s4">Sentinel</span><em>1:26</em> one behind generator</p>
+    </aside>
+  </div>
+</div>
+
+<style>
+  .rev-body {
+    display: grid;
+    grid-template-columns: 110px 1fr 150px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .rounds,
+  .transcript {
+    padding: 10px;
+    background: #0f0f14;
+  }
+
+  .rounds {
+    border-right: 1px solid var(--border);
+  }
+
+  .transcript {
+    border-left: 1px solid var(--border);
+  }
+
+  .r {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    gap: 2px 6px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+  }
+
+  .r b {
+    font-size: 11px;
+  }
+
+  .r em {
+    grid-column: 2;
+    font-style: normal;
+    font-size: 8px;
+    color: var(--text-dim);
+  }
+
+  .r i {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    font-style: normal;
+    font-size: 9px;
+  }
+
+  .r.active {
+    background: rgba(124, 58, 237, 0.2);
+    color: var(--text);
+  }
+
+  .r.low {
+    outline: 1px dashed rgba(251, 191, 36, 0.45);
+  }
+
+  .center {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  .tabs span {
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: var(--text-dim);
+  }
+
+  .tabs .on {
+    background: rgba(124, 58, 237, 0.2);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .video {
+    position: relative;
+    flex: 1;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background:
+      linear-gradient(160deg, rgba(124, 58, 237, 0.16), transparent 42%),
+      linear-gradient(25deg, #1a1a24, #0d0d12);
+    min-height: 140px;
+  }
+
+  .hud {
+    position: absolute;
+    top: 12%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.5);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .play {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+
+  .play::after {
+    content: '';
+    position: absolute;
+    left: 11px;
+    top: 8px;
+    border-style: solid;
+    border-width: 6px 0 6px 9px;
+    border-color: transparent transparent transparent #fff;
+  }
+
+  .scrub {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: 18%;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .scrub i {
+    position: absolute;
+    top: -3px;
+    width: 2px;
+    height: 9px;
+    background: var(--primary-bright);
+  }
+
+  .scrub i.now {
+    width: 8px;
+    height: 8px;
+    top: -2.5px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.45);
+  }
+
+  .time {
+    position: absolute;
+    left: 6%;
+    bottom: 6%;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+    font-size: 10px;
+  }
+
+  .line {
+    margin: 0 0 7px;
+    line-height: 1.35;
+    color: var(--text-muted);
+  }
+
+  .line.on {
+    background: rgba(124, 58, 237, 0.14);
+    margin-left: -4px;
+    margin-right: -4px;
+    padding: 4px;
+    border-radius: 5px;
+    color: var(--text);
+  }
+
+  .line.dim {
+    opacity: 0.5;
+  }
+
+  .line em {
+    font-style: normal;
+    color: var(--text-dim);
+    margin-right: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .spk {
+    display: inline-block;
+    font-size: 8px;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+
+  .s1 {
+    color: #7eb6ff;
+  }
+  .s2 {
+    color: #ffb020;
+  }
+  .s3 {
+    color: #5dcaa5;
+  }
+  .s4 {
+    color: #e37dc3;
+  }
+
+  @media (max-width: 720px) {
+    .rev-body {
+      grid-template-columns: 1fr;
+    }
+    .rounds,
+    .transcript {
+      display: none;
+    }
+  }
+</style>
