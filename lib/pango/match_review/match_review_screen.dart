@@ -14,6 +14,7 @@ import 'package:pango/const/maps.dart';
 import 'package:pango/const/settings.dart';
 import 'package:pango/pango/assets/assets_controller.dart';
 import 'package:pango/pango/comms/comms_dashboard.dart';
+import 'package:pango/pango/comms/comms_structure.dart';
 import 'package:pango/pango/comms/comms_focus.dart';
 import 'package:pango/pango/match_review/match_review_session.dart';
 import 'package:pango/pango/match_review/vod_history_refresh.dart';
@@ -225,6 +226,15 @@ class _MatchReviewScreenState extends State<MatchReviewScreen> {
                                 rounds: _session.rounds,
                                 selected: _round,
                                 durationMs: _durationMs,
+                                midRoundMs: _session.segments.isEmpty
+                                    ? const []
+                                    : analyzeMatchCommsStructure(
+                                        rounds: _session.rounds,
+                                        segments: _session.segments,
+                                      )
+                                        .allMidRoundCalls
+                                        .map((c) => c.vodMs)
+                                        .toList(),
                               ),
                             ),
                           ],
@@ -695,12 +705,14 @@ class _Transport extends StatelessWidget {
     required this.rounds,
     required this.selected,
     required this.durationMs,
+    this.midRoundMs = const [],
   });
 
   final VodPlayer player;
   final List<AnalysisRound> rounds;
   final int? selected;
   final int durationMs;
+  final List<int> midRoundMs;
 
   @override
   Widget build(BuildContext context) {
@@ -759,12 +771,14 @@ class RoundScrubber extends StatelessWidget {
     required this.rounds,
     required this.selected,
     required this.durationMs,
+    this.midRoundMs = const [],
   });
 
   final VodPlayer player;
   final List<AnalysisRound> rounds;
   final int? selected;
   final int durationMs;
+  final List<int> midRoundMs;
 
   @override
   Widget build(BuildContext context) {
@@ -790,6 +804,9 @@ class RoundScrubber extends StatelessWidget {
                     for (final r in rounds)
                       timeFraction(r.vodStartMs, durationMs)
                   ],
+                  stratMarks: [
+                    for (final t in midRoundMs) timeFraction(t, durationMs)
+                  ],
                   selected: selected == null || rounds.isEmpty
                       ? null
                       : () {
@@ -810,12 +827,17 @@ class RoundScrubber extends StatelessWidget {
 }
 
 class _ScrubberPainter extends CustomPainter {
-  _ScrubberPainter(
-      {required this.position, required this.marks, required this.selected});
+  _ScrubberPainter({
+    required this.position,
+    required this.marks,
+    required this.selected,
+    this.stratMarks = const [],
+  });
 
   final double position;
   final List<double> marks;
   final (double, double)? selected;
+  final List<double> stratMarks;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -844,6 +866,11 @@ class _ScrubberPainter extends CustomPainter {
       final x = (m * size.width).roundToDouble() + 0.5;
       canvas.drawLine(Offset(x, mid - 7), Offset(x, mid + 7), tick);
     }
+    final stratPaint = Paint()..color = const Color(0xFFFFB020);
+    for (final m in stratMarks) {
+      final x = (m * size.width).clamp(2.0, size.width - 2.0);
+      canvas.drawCircle(Offset(x, mid - 8), 3.0, stratPaint);
+    }
     canvas.drawCircle(Offset(position * size.width, mid), 6,
         Paint()..color = theme.foreground);
   }
@@ -852,7 +879,8 @@ class _ScrubberPainter extends CustomPainter {
   bool shouldRepaint(_ScrubberPainter old) =>
       old.position != position ||
       old.selected != selected ||
-      old.marks.length != marks.length;
+      old.marks.length != marks.length ||
+      old.stratMarks.length != stratMarks.length;
 }
 
 /// The comms of one round, the line being spoken lit, following playback.
@@ -936,6 +964,10 @@ class _TranscriptPanelState extends State<TranscriptPanel> {
     final transcribed = session.transcribedRounds.contains(round.index);
     Widget body;
     if (lines.isNotEmpty) {
+      final roundStruct = analyzeMatchCommsStructure(
+        rounds: [round],
+        segments: lines,
+      ).bySegmentId;
       body = SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
         child: Column(
@@ -948,6 +980,7 @@ class _TranscriptPanelState extends State<TranscriptPanel> {
                 speaking: i == _speaking,
                 issue: _mark(lines[i].id, good: false),
                 good: _mark(lines[i].id, good: true),
+                structured: roundStruct[lines[i].id],
                 onTap: () => widget.player.seek(lines[i].vodStartMs),
               ),
           ],
@@ -1009,12 +1042,14 @@ class TranscriptLine extends StatefulWidget {
     required this.onTap,
     this.issue,
     this.good,
+    this.structured,
   });
 
   final TranscriptSegment segment;
   final bool speaking;
   final CommsItem? issue;
   final CommsItem? good;
+  final StructuredUtterance? structured;
   final VoidCallback onTap;
 
   @override
@@ -1093,7 +1128,40 @@ class _TranscriptLineState extends State<TranscriptLine> {
               ),
             ),
           ),
-          Expanded(child: text),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.structured != null &&
+                    (widget.structured!.callType == CallType.midRoundCall ||
+                        widget.structured!.callType == CallType.stratCall ||
+                        widget.structured!.callType == CallType.utilSync ||
+                        widget.structured!.callType == CallType.clutterTilt))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: widget.structured!.callType.color
+                            .withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        widget.structured!.callType == CallType.midRoundCall
+                            ? 'MID-ROUND · ${(widget.structured!.action ?? 'STRAT').toUpperCase()}${widget.structured!.targetSite != null ? ' ${widget.structured!.targetSite}' : ''}'
+                            : widget.structured!.callType.label.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          color: widget.structured!.callType.color,
+                        ),
+                      ),
+                    ),
+                  ),
+                text,
+              ],
+            ),
+          ),
         ],
       ),
     );

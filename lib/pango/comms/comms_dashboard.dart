@@ -15,6 +15,9 @@ import 'package:pango/pango/assets/assets_controller.dart';
 import 'package:pango/pango/comms/comms_focus.dart';
 import 'package:pango/pango/comms/comms_focus_view.dart';
 import 'package:pango/pango/comms/comms_report.dart';
+import 'package:pango/pango/comms/comms_structure.dart';
+import 'package:pango/pango/comms/comms_team_dashboard.dart';
+import 'package:pango/pango/comms/comms_timeline.dart';
 import 'package:pango/pango/match_review/match_review_session.dart';
 import 'package:pango/pango/model/analysis.dart';
 import 'package:pango/pango/model/vod_id.dart';
@@ -191,15 +194,42 @@ class _CommsDashboardState extends ConsumerState<CommsDashboard> {
         if (_savedPath != null) _SavedReport(path: _savedPath!, muted: muted),
         const SizedBox(height: 12),
         if (session.segments.isNotEmpty) ...[
-          CommsFocusView(
-            mapName: session.map,
-            segments: session.segments,
-            rounds: session.rounds,
-            rating: _rating,
-            colorFor: (score) => commsScoreColor(score, weak),
-            onSeek: widget.onSeek,
-          ),
-          const SizedBox(height: 20),
+          ...() {
+            final structure = analyzeMatchCommsStructure(
+              rounds: session.rounds,
+              segments: session.segments,
+            );
+            return [
+              TeamCallingScorecard(scorecard: structure.scorecard),
+              const SizedBox(height: 12),
+              CommsFocusView(
+                mapName: session.map,
+                segments: session.segments,
+                rounds: session.rounds,
+                rating: _rating,
+                colorFor: (score) => commsScoreColor(score, weak),
+                onSeek: widget.onSeek,
+              ),
+              const SizedBox(height: 14),
+              CommsTimelinePanel(
+                rounds: session.rounds,
+                structure: structure,
+                onSelectRound: widget.onSelectRound,
+                onSeek: widget.onSeek,
+              ),
+              const SizedBox(height: 12),
+              MidRoundAnalyticsPanel(stats: structure.midRoundStats),
+              const SizedBox(height: 12),
+              SpeakerBalancePanel(speakers: structure.speakerBreakdown),
+              const SizedBox(height: 12),
+              PhaseBreakdownAndFixesPanel(
+                phases: structure.phaseBreakdown,
+                fixes: structure.topFixes,
+                onSeek: widget.onSeek,
+              ),
+              const SizedBox(height: 20),
+            ];
+          }(),
         ],
         if (comms == null || comms.rounds.isEmpty)
           _Empty(session: session)

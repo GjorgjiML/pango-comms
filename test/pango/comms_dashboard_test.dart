@@ -133,12 +133,12 @@ void main() {
 
     await show(find.text(PangoStrings.coach));
     expect(find.text(PangoStrings.coach), findsOneWidget);
-    await show(find.textContaining('Vague call'));
+    await show(find.textContaining('Vague call').first);
     expect(find.textContaining('Vague call'), findsWidgets);
     await show(find.text('Speaker 1 · 2.9s · 2 lines · 0 issues'));
     expect(find.text('Speaker 1 · 2.9s · 2 lines · 0 issues'), findsOneWidget);
 
-    final round1 = find.text(PangoStrings.round(1)).last;
+    final round1 = find.descendant(of: find.byType(CommsDashboard), matching: find.text(PangoStrings.round(1)));
     await show(round1);
     await tester.tap(round1);
     await tester.pump();

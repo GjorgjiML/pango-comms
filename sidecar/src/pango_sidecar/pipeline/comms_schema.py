@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-PROMPT_VERSION = "comms-2"
+PROMPT_VERSION = "comms-3"
 
 ISSUE_TYPES = (
     "late_call",
@@ -23,8 +23,20 @@ ISSUE_TYPES = (
     "silence_in_key_moment",
     "info_overload",
     "dead_player_chatter",
+    "unacknowledged_call",
+    "conflicting_calls",
+    "late_mid_round_call",
 )
-GOOD_TYPES = ("clear_info", "early_call", "good_plan", "calm_reset", "teamwork")
+GOOD_TYPES = (
+    "clear_info",
+    "early_call",
+    "good_plan",
+    "calm_reset",
+    "teamwork",
+    "mid_round_adaptation",
+    "util_sync",
+    "clean_trade_call",
+)
 SUB_SCORES = ("clarity", "info_timing", "call_accuracy", "noise", "leadership")
 
 MAX_ISSUES = 8

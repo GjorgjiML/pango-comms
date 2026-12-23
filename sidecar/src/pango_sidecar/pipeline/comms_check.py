@@ -35,6 +35,9 @@ PRACTICE = {
                              "pushing.",
     "info_overload": "Short calls during fights. Details can wait until the fight ends.",
     "dead_player_chatter": "When dead, stay quiet unless you have info the alive players can use.",
+    "unacknowledged_call": "Confirm every mid-round strat call within 3 seconds ('copy', 'flashing', 'smoking').",
+    "conflicting_calls": "Keep one macro caller in mid-round; teammates feed info, IGL makes the final pivot.",
+    "late_mid_round_call": "Call the mid-round pivot or execute before 0:30 left so utility lands on time.",
 }
 SUB_PRACTICE = {
     "clarity": "Shorter, exact calls: place, number, damage.",

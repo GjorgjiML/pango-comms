@@ -38,6 +38,7 @@ from . import asr, gpu
 from . import comms_check as C
 from . import comms_prompt as P
 from . import comms_schema as S
+from . import comms_structure as CS
 from . import vocab as V
 from .icrp_writer import read_icrp
 
@@ -440,15 +441,15 @@ def _short(exc: Exception) -> str:
 
 
 def score_round(worker: Worker, system: str, facts: P.RoundFacts, lines: list[P.Line], rows: list[str] | None,
-                window: tuple[int, int]) -> dict[str, Any]:
+                window: tuple[int, int], structure_cues: str | None = None) -> dict[str, Any]:
     """One round through the model: validate, retry once with the reason, then check the answer."""
     with_positions = bool(rows)
     schema = S.json_schema(with_positions)
-    msgs = P.messages(system, facts, lines, rows)
+    msgs = P.messages(system, facts, lines, rows, structure_cues)
     if P.estimate_tokens(msgs[0]["content"] + msgs[1]["content"]) + MAX_TOKENS > worker.runtime.n_ctx and rows:
         rows, with_positions = None, False
         schema = S.json_schema(False)
-        msgs = P.messages(system, facts, lines, None)
+        msgs = P.messages(system, facts, lines, None, structure_cues)
     seconds, prompt_tokens, completion_tokens = 0.0, 0, 0
     reason = ""
     for attempt in (1, 2):
@@ -458,7 +459,7 @@ def score_round(worker: Worker, system: str, facts: P.RoundFacts, lines: list[P.
             if rows:
                 rows, with_positions = None, False
                 schema = S.json_schema(False)
-                msgs = P.messages(system, facts, lines, None)
+                msgs = P.messages(system, facts, lines, None, structure_cues)
             continue
         seconds += float(reply.get("seconds") or 0)
         prompt_tokens += int(reply.get("promptTokens") or 0)
@@ -525,6 +526,7 @@ def _score_all(analysis: dict[str, Any], cache: Path, ctx: Any | None, plans: li
     key = cache_key(analysis, inputs, runtime.sha256)
     done: dict[str, dict] = dict(stored.get("rounds") or {}) if stored.get("key") == key else {}
     results: dict[int, dict] = {}
+    round_structures: list[dict[str, Any]] = []
     warnings: list[str] = []
     worker: Worker | None = None
     ready: dict[str, Any] = {}
@@ -535,11 +537,17 @@ def _score_all(analysis: dict[str, Any], cache: Path, ctx: Any | None, plans: li
             if ctx is not None:
                 ctx.check_cancelled()
             lines = P.lines_for(by_round.get(index, []))
+            facts = P.facts_for(rnd)
+            if index in inferred:
+                facts = replace(facts, side=inferred[index],
+                                notes=["Our side is inferred from the other rounds of this half."])
+            struct = CS.analyze_round_structure(facts, lines)
+            round_structures.append(struct)
             cached = done.get(str(index))
             if cached is not None and cached.get("status") != "failed":
-                results[index] = cached
+                results[index] = {**cached, "structure": cached.get("structure") or struct}
             elif not lines:
-                results[index] = _silent_round(index, lines)
+                results[index] = {**_silent_round(index, lines), "structure": struct}
             else:
                 if worker is None:
                     worker, ready, runtime = _start(plans, ctx, warnings)
@@ -548,18 +556,17 @@ def _score_all(analysis: dict[str, Any], cache: Path, ctx: Any | None, plans: li
                         key, done = new_key, {}
                 if ctx is not None:
                     ctx.progress("comms", i / total, f"Scoring comms, round {rnd.get('number', index + 1)}")
-                facts = P.facts_for(rnd)
-                if index in inferred:
-                    facts = replace(facts, side=inferred[index],
-                                    notes=["Our side is inferred from the other rounds of this half."])
                 rows = P.positions(*where, facts) if where else None
                 try:
-                    results[index] = score_round(worker, system, facts, lines, rows, windows.get(index, (0, duration)))
+                    res = score_round(worker, system, facts, lines, rows, windows.get(index, (0, duration)),
+                                      structure_cues=CS.prompt_cues(struct))
+                    res["structure"] = struct
+                    results[index] = res
                 except WorkerFailed as exc:
                     warnings.append(f"The comms model stopped on round {index + 1}: {exc}")
                     worker.close()
                     worker = None
-                    results[index] = _failed_round(index, str(exc), 1)
+                    results[index] = {**_failed_round(index, str(exc), 1), "structure": struct}
             done[str(index)] = results[index]
             _save_cache(cache, {"key": key, "model": runtime.describe(), "rounds": done})
             if ctx is not None:
@@ -586,7 +593,7 @@ def _score_all(analysis: dict[str, Any], cache: Path, ctx: Any | None, plans: li
         "key": key,
         "createdAt": dt.datetime.now(dt.UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "rounds": ordered,
-        "match": C.match_summary(ordered, rounds, segments),
+        "match": {**C.match_summary(ordered, rounds, segments), "structure": CS.rollup_match_structure(rounds, round_structures)},
         "stats": {
             "roundsScored": len(scored),
             "llmSeconds": round(llm_seconds, 1),

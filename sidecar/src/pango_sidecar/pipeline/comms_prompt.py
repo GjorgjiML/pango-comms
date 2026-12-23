@@ -248,9 +248,19 @@ said. Apologies, hype and celebrations ("let's go", "nice", "K.O.") are not toxi
 facts; quote the line just before or just after the silence.
 - info_overload: long or rambling talk during a fight.
 - dead_player_chatter: a dead player talking over the alive ones with things that do not help.
+- unacknowledged_call: a strat or mid-round pivot/exec call that teammates ignore without confirming or syncing utility.
+- conflicting_calls: two players call conflicting macro plans or sites at the same time (dual-IGL confusion).
+- late_mid_round_call: the first mid-round adaptation or site hit is called too late (<25 s left) with no time to execute cleanly.
 
 Good moment types: clear_info (exact place, number and status), early_call, good_plan, calm_reset, \
-teamwork (trades, utility combos, asking for help).
+teamwork (asking for help, coordinated positioning), mid_round_adaptation (decisive mid-round pivot, split, fake, \
+rotate or save backed by info), util_sync (paired flash/smoke/stun/ult timing), clean_trade_call (swing/refrag/crossfire).
+
+Pro VALORANT calling structure to grade against:
+1. Pre-round: clear macro plan or default before 0:00.
+2. Early default (0:00–0:22): concise 3-word info calls (count + location + damage/util), zero clutter.
+3. Mid-round adaptation: info trigger -> decisive single-IGL call (pivot/split/fake/exec/regroup/save) -> teammate ack + util sync.
+4. Execute & post-plant/clutch: clean trade micro-calls and strict dead-comms discipline.
 
 Sub-scores: clarity (calls are short and exact), info_timing (information arrives in time), call_accuracy \
 (callouts match the positions), noise (little useless talk, higher is cleaner), leadership (someone sets a \
@@ -274,7 +284,7 @@ Agents read from the minimap, approximate: our team {ours}; enemy team {theirs}.
 Common VALORANT words, which are not mistakes: {slang}."""
 
 
-def user_prompt(facts: RoundFacts, lines: list[Line], position_rows: list[str] | None) -> str:
+def user_prompt(facts: RoundFacts, lines: list[Line], position_rows: list[str] | None, structure_cues: str | None = None) -> str:
     side = {"attack": "attacking", "defense": "defending"}.get(facts.side or "", "on an unknown side")
     score = (f"us {facts.ally}, them {facts.enemy}" if facts.ally is not None and facts.enemy is not None
              else "unknown")
@@ -290,6 +300,8 @@ def user_prompt(facts: RoundFacts, lines: list[Line], position_rows: list[str] |
     if quiet:
         out.append("Silent stretches of 15 s or more after the barrier: "
                    + ", ".join(f"{clock(a)} to {clock(b)}" for a, b in quiet) + ".")
+    if structure_cues:
+        out.append("Detected call structure: " + structure_cues)
     out.extend(facts.notes)
     if position_rows:
         out.append("")
@@ -315,5 +327,5 @@ def user_prompt(facts: RoundFacts, lines: list[Line], position_rows: list[str] |
     return "\n".join(out)
 
 
-def messages(system: str, facts: RoundFacts, lines: list[Line], position_rows: list[str] | None) -> list[dict]:
-    return [{"role": "system", "content": system}, {"role": "user", "content": user_prompt(facts, lines, position_rows)}]
+def messages(system: str, facts: RoundFacts, lines: list[Line], position_rows: list[str] | None, structure_cues: str | None = None) -> list[dict]:
+    return [{"role": "system", "content": system}, {"role": "user", "content": user_prompt(facts, lines, position_rows, structure_cues)}]
