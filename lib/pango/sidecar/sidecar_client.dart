@@ -248,6 +248,9 @@ class SidecarClient {
     }
   }
 
+  /// No request is waiting for an answer.
+  bool get idle => _pending.isEmpty;
+
   Future<void> dispose() async {
     final process = _process;
     _process = null;

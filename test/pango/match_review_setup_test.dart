@@ -227,10 +227,15 @@ void main() {
         'present': true,
         'bytes': 1,
         'licence': 'MIT',
-        'cuda': true,
+        'cuda': false,
+        'gpuNote': 'The AMD driver offers no compute device.',
       },
     });
 
+    expect(
+      find.textContaining('The AMD driver offers no compute device. Comms'),
+      findsOneWidget,
+    );
     expect(
       find.text(PangoStrings.teamOnVideo('Aether', const ['Ada', 'Bea'])),
       findsOneWidget,

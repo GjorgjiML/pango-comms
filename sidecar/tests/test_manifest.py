@@ -48,21 +48,21 @@ def test_ffmpeg_entry_matches_the_build_script() -> None:
 
 def test_every_download_is_pinned_and_large_files_are_hashed() -> None:
     for a in ASSETS:
-        for f in a.files:
+        for f in (*a.files, *(f for files, _ in a.cards.values() for f in files)):
             assert f.size > 0, (a.id, f.name)
             if f.url is None:
                 continue
             assert f.url.startswith("https://"), (a.id, f.name)
             if "huggingface.co" in f.url:
                 assert PINNED_URL.match(f.url), (a.id, f.url)
-            if f.size > 10 * 1024**2 or a.kind in ("tool", "llm"):
+            if f.size > 10 * 1024**2 or a.kind in ("tool", "llm", "rocm", "rocm-torch"):
                 assert f.sha256 and re.fullmatch(r"[0-9a-f]{64}", f.sha256), (a.id, f.name)
 
 
 def test_licences_tiers_and_priority_order() -> None:
     # uv, then the Python packages, then ffmpeg, Whisper, the LLM, then extras.
     order = {"tool": {0, 2}, "env": {1}, "whisper": {3}, "llm": {4}, "pyannote": {6},
-             "game-assets": {6}}
+             "game-assets": {6}, "rocm": {2}, "rocm-torch": {6}}
     for a in ASSETS:
         assert a.licence
         assert "GPL" not in a.licence.replace("LGPL", ""), a.id

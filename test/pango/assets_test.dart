@@ -48,11 +48,28 @@ Map<String, dynamic> status(List<Map<String, dynamic>> rows, {bool active = fals
       },
     };
 
+Map<String, dynamic> radeon(String speech,
+        {String reason = '', bool active = false, bool working = false}) =>
+    {
+      ...status([], active: active),
+      'working': working,
+      'hardware': {
+        'tier': 'high',
+        'speechTier': 'high',
+        'backend': 'vulkan',
+        'gpu': {'name': 'AMD Radeon RX 7900 XTX', 'total_mb': 24560, 'free_mb': null},
+        'speech': {'state': speech, 'reason': reason},
+      },
+    };
+
 class ScriptedClient extends SidecarClient {
   ScriptedClient(this.handler) : super(null);
 
   final FutureOr<Map<String, dynamic>> Function(String method, Map<String, dynamic> params) handler;
   final calls = <String>[];
+
+  @override
+  Future<void> stop() async => calls.add('stop');
 
   @override
   Future<Map<String, dynamic>> call(String method,
@@ -106,6 +123,20 @@ void main() {
       expect(s.missingBytes, 1750);
       expect(s.gpuName, 'RTX 3070');
       expect(AssetState.parse('needs_token'), AssetState.needsToken);
+    });
+
+    test('a Radeon card says what speech does there', () {
+      final s = AssetsStatus.fromJson(radeon('failed', reason: 'No kernel.'));
+      expect(s.radeonSpeech, 'failed');
+      expect(s.radeonReason, 'No kernel.');
+      expect(AssetsStatus.fromJson(status([])).radeonSpeech, isNull);
+      String line(String state) =>
+          PangoStrings.radeonLine('AMD Radeon RX 7900 XTX', 24, state, s.radeonReason);
+      expect(line('failed'), startsWith('AMD Radeon RX 7900 XTX, 24 GB. No kernel. Speech runs on the processor.'));
+      expect(line('ready'), contains('Speech and the comms model run on this card.'));
+      expect(line('missing'), contains('downloaded'));
+      expect(PangoStrings.noGpu('Restart Pango.'), startsWith('Restart Pango. Comms will be'));
+      expect(PangoStrings.noGpu(null), startsWith('No graphics card'));
     });
 
     test('extras follow the GPU and the token, and only missing ones sync', () {
@@ -195,6 +226,36 @@ void main() {
       await ctl.refresh();
       expect(c.read(assetsControllerProvider).justReady, isEmpty);
       ctl.panelClosed();
+    });
+  });
+
+  group('AMD speech engine', () {
+    Future<List<String>> callsFor(Map<String, dynamic> json) async {
+      final dir = Directory.systemTemp.createTempSync('pango-amd');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final client = ScriptedClient((m, _) => m == 'engine_status'
+          ? {'asr': true, 'gpu': true, 'llm': true}
+          : json);
+      final c = ProviderContainer(overrides: [
+        sidecarClientProvider.overrideWithValue(client),
+        pangoEnvProvider.overrideWithValue(FakeEnv()),
+        pangoSettingsRootProvider.overrideWithValue(dir.path),
+      ]);
+      addTearDown(c.dispose);
+      final ctl = c.read(assetsControllerProvider.notifier);
+      await ctl.startOnLaunch(delay: Duration.zero);
+      await ctl.refresh();
+      await ctl.refresh();
+      ctl.panelClosed();
+      return client.calls;
+    }
+
+    test('the sidecar restarts to pick it up, but never during work', () async {
+      final once = await callsFor(radeon('restart'));
+      expect(once.where((c) => c == 'stop'), hasLength(1));
+      expect(await callsFor(radeon('restart', active: true)), isNot(contains('stop')));
+      expect(await callsFor(radeon('restart', working: true)), isNot(contains('stop')));
+      expect(await callsFor(radeon('ready')), isNot(contains('stop')));
     });
   });
 

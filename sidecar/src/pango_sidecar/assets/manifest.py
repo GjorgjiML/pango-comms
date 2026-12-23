@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +22,7 @@ class AssetFile:
     url: str | None
     size: int
     sha256: str | None
+    member: str | None = None  # the wheel to take out of a zip that holds several
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,8 @@ class Asset:
     note: str | None = None
     source: str | None = None
     exes: tuple[str, ...] = ()
+    unpacked: int = 0  # extra disk space once unpacked, on top of the archives
+    cards: dict[str, tuple[tuple[AssetFile, ...], int]] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -50,6 +53,15 @@ class Asset:
     @property
     def downloadable(self) -> bool:
         return bool(self.files) and all(f.url for f in self.files)
+
+    def for_card(self, gfx: str | None) -> Asset | None:
+        """This entry with the files for AMD chip `gfx`, or None when it is for other chips only."""
+        if not self.cards:
+            return self
+        if gfx not in self.cards:
+            return None
+        files, unpacked = self.cards[gfx]
+        return replace(self, files=self.files + files, unpacked=self.unpacked + unpacked, cards={})
 
 
 def manifest_path() -> Path:
@@ -67,8 +79,12 @@ def manifest_path() -> Path:
 
 
 _KNOWN = {"id", "title", "kind", "priority", "licence", "required_for", "gpu_tier", "dir", "files", "family",
-          "revision", "auth", "note", "source", "exes"}
+          "revision", "auth", "note", "source", "exes", "unpackedBytes", "cards"}
 ALTERNATIVE_KINDS = ("whisper", "llm")
+
+
+def _files(rows: list[dict[str, Any]]) -> tuple[AssetFile, ...]:
+    return tuple(AssetFile(f["name"], f.get("url"), int(f["size"]), f.get("sha256"), f.get("member")) for f in rows)
 
 
 def parse(data: dict[str, Any]) -> list[Asset]:
@@ -78,7 +94,8 @@ def parse(data: dict[str, Any]) -> list[Asset]:
             id=row["id"], title=row["title"], kind=row["kind"], priority=int(row["priority"]),
             licence=row["licence"], required_for=tuple(row["required_for"]), gpu_tier=tuple(row["gpu_tier"]),
             dir=row.get("dir"),
-            files=tuple(AssetFile(f["name"], f.get("url"), int(f["size"]), f.get("sha256")) for f in row["files"]),
+            files=_files(row["files"]), unpacked=int(row.get("unpackedBytes", 0)),
+            cards={g: (_files(c["files"]), int(c["unpackedBytes"])) for g, c in row.get("cards", {}).items()},
             family=row.get("family"), revision=row.get("revision"), auth=row.get("auth"), note=row.get("note"),
             source=row.get("source"), exes=tuple(row.get("exes", ())), extra={k: v for k, v in row.items() if k not in _KNOWN},
         ))

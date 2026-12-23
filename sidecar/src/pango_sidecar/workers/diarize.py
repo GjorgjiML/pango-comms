@@ -3,6 +3,9 @@
 
 Telemetry is forced off before pyannote is imported. The model is loaded from the local folder.
 Nothing in this process reads or prints the Hugging Face token.
+
+With a Radeon card the parent puts AMD's PyTorch first on the path, and that build also calls its device "cuda".
+`PANGO_DIARIZE_CPU=1` keeps the work on the processor.
 """
 
 from __future__ import annotations
@@ -108,7 +111,7 @@ def _turn_embeddings(pipeline, audio: dict, annotation, speaker: str) -> list[li
 def _device():
     import torch
 
-    if torch.cuda.is_available():
+    if os.environ.get("PANGO_DIARIZE_CPU") != "1" and torch.cuda.is_available():
         return torch.device("cuda")
     return torch.device("cpu")
 
@@ -135,10 +138,13 @@ def run(wav: str, model: str) -> dict:
     try:
         output = pipeline(audio, hook=hook)
     except RuntimeError as exc:
-        if device.type != "cuda" or "out of memory" not in str(exc).lower():
+        memory = "out of memory" in str(exc).lower()
+        # AMD's build has more ways to fail than running out, such as a kernel missing for the card.
+        if device.type != "cuda" or not (memory or getattr(torch.version, "hip", None)):
             raise
-        _note("GPU ran out of memory, continuing on CPU")
-        torch.cuda.empty_cache()
+        _note("GPU ran out of memory, continuing on CPU" if memory else "GPU stopped, continuing on CPU")
+        if memory:
+            torch.cuda.empty_cache()
         device = torch.device("cpu")
         pipeline.to(device)
         output = pipeline(audio, hook=hook)

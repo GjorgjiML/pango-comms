@@ -203,33 +203,59 @@ def _transcribe(
         )
 
     stored = json.loads(raw_path.read_text(encoding="utf-8")) if raw_path.is_file() else {}
-    for model_name in (preset.model, asr.PRESETS["cpu"].model):
+    small = asr.PRESETS["cpu"].model
+    driver = asr.radeon_driver() if preset.device == "cuda" else None
+    # The card already stopped on this match with this driver, so go on with the processor.
+    gave_up = driver is not None and stored.get("radeonStopped") == driver and stored.get("key") == key_for(small)
+    for model_name in (preset.model, small):
         if stored.get("key") == key_for(model_name) and len(stored.get("rounds", {})) == len(windows):
+            if model_name != preset.model and driver is not None and not gave_up and asr.cuda_available():
+                continue  # made on the processor before the Radeon card could transcribe
             segs = [s for w in windows for s in stored["rounds"].get(str(w.round), [])]
             return segs, model_name, list(stored.get("warnings", []))
 
-    model, used, warnings = asr.load_model(
-        preset_name=options.get("asrPreset", "accurate"),
-        ctx=ctx,
-        allow_download=bool(options.get("allowDownload")),
-    )
-    key = key_for(used.model)
-    done: dict[str, list[dict]] = stored.get("rounds", {}) if stored.get("key") == key else {}
-    todo = [w for w in windows if str(w.round) not in done]
     corrector = Corrector(V.load(), map_name, agents)
-    for w in windows:
-        if str(w.round) in done:
-            ctx.emit("segments", round=w.round, segments=asr.apply_corrections(done[str(w.round)], corrector))
-
-    def on_round(round_index: int, segs: list[dict]) -> None:
-        done[str(round_index)] = segs
-        tmp = raw_path.with_suffix(".json.partial")
-        tmp.write_text(json.dumps({"key": key, "warnings": warnings, "rounds": done}), encoding="utf-8")
-        tmp.replace(raw_path)
-        ctx.emit("segments", round=round_index, segments=asr.apply_corrections(segs, corrector))
-
     samples = ingest.read_wav(wav)
-    asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx, on_round)
+    allow_download = bool(options.get("allowDownload"))
+
+    def transcribe(model: Any, used: asr.Preset, warnings: list[str], stopped: str | None) -> dict[str, list[dict]]:
+        key = key_for(used.model)
+        done: dict[str, list[dict]] = stored.get("rounds", {}) if stored.get("key") == key else {}
+        for w in windows:
+            if str(w.round) in done:
+                ctx.emit("segments", round=w.round, segments=asr.apply_corrections(done[str(w.round)], corrector))
+
+        def on_round(round_index: int, segs: list[dict]) -> None:
+            done[str(round_index)] = segs
+            doc = {"key": key, "warnings": warnings, "rounds": done, **({"radeonStopped": stopped} if stopped else {})}
+            tmp = raw_path.with_suffix(".json.partial")
+            tmp.write_text(json.dumps(doc), encoding="utf-8")
+            tmp.replace(raw_path)
+            ctx.emit("segments", round=round_index, segments=asr.apply_corrections(segs, corrector))
+
+        todo = [w for w in windows if str(w.round) not in done]
+        asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx, on_round)
+        return done
+
+    model, used, warnings = asr.load_model(
+        preset_name="cpu" if gave_up else options.get("asrPreset", "accurate"),
+        ctx=ctx,
+        allow_download=allow_download,
+    )
+    if gave_up:
+        warnings = list(stored.get("warnings", []))
+    try:
+        done = transcribe(model, used, warnings, driver if gave_up else None)
+    except RuntimeError as exc:
+        if not used.radeon:
+            raise
+        # Every round again on the processor, so one transcript never mixes two models.
+        warnings = [f"{asr.radeon_failure(exc)} {asr.ON_PROCESSOR}"]
+        del model
+        gc.collect()
+        ctx.progress("asr", 0.0, "The graphics card stopped, so the processor is transcribing")
+        model, used, _ = asr.load_model(preset_name="cpu", ctx=ctx, allow_download=allow_download)
+        done = transcribe(model, used, warnings, driver)
     segs = [s for w in windows for s in done.get(str(w.round), [])]
     return segs, used.model, warnings
 

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "about": "Icarus Pango addition (Apache-2.0). Everything Pango downloads after install. Each file is fetched from its url and kept only when its size and sha256 match. gpu_tier: high = NVIDIA GPU with 6 GB or more, mid = 3 to 6 GB, low = under 3 GB or no NVIDIA GPU. Whisper and LLM entries are alternatives: the first one listing this PC's tier is recommended. Every other entry listing the tier is recommended. A tool already on PATH counts as installed. sidecar/tests/test_manifest.py keeps these pins equal to the ones in the code.",
+ "about": "Icarus Pango addition (Apache-2.0). Everything Pango downloads after install. Each file is fetched from its url and kept only when its size and sha256 match. gpu_tier: high = an NVIDIA or Radeon RX card with 6 GB or more, mid = 3 to 6 GB, low = less, or built-in graphics. Speech files use low for a Radeon card AMD's speech engine can't use. cards = extra files by AMD chip code; an entry with cards is only offered on a PC with one of those chips. Whisper and LLM entries are alternatives: the first one listing this PC's tier is recommended. Every other entry listing the tier is recommended. A tool already on PATH counts as installed. sidecar/tests/test_manifest.py keeps these pins equal to the ones in the code.",
  "assets": [
   {
    "id": "uv",
@@ -40,6 +40,48 @@
    "files": [
     {"name": "ffmpeg-n8.1.2-34-g9b6c8969e0-win64-lgpl-shared-8.1.zip", "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10/ffmpeg-n8.1.2-34-g9b6c8969e0-win64-lgpl-shared-8.1.zip", "size": 70508781, "sha256": "c222a490dde4e7059f45495deef6bfb98dbcacc2b43df5b607546252037aa95c"}
    ]
+  },
+  {
+   "id": "rocm-speech",
+   "title": "AMD graphics speech engine (ROCm 10.1)",
+   "kind": "rocm",
+   "priority": 2,
+   "licence": "MIT AND BSD-2-Clause AND BSD-3-Clause AND Apache-2.0 WITH LLVM-exception",
+   "required_for": ["asr"],
+   "gpu_tier": ["high", "mid"],
+   "dir": "tools/rocm",
+   "unpackedBytes": 1001970457,
+   "files": [
+    {"name": "rocm-python-wheels-Windows.zip", "url": "https://github.com/OpenNMT/CTranslate2/releases/download/v4.9.1/rocm-python-wheels-Windows.zip", "size": 193989716, "sha256": "59ea928a2219dde5f9fdf3bb63fc340e751103467f73d75a4e1cdec9e1e9863f", "member": "temp-windows/ctranslate2-4.9.1-cp312-cp312-win_amd64.whl"},
+    {"name": "rocm_sdk_core-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-core/rocm_sdk_core-10.1.0-py3-none-win_amd64.whl", "size": 776978384, "sha256": "b12f1c4cde14ed1cd8864006d17586c6b1e6a4e4695b9597cfe04ed7715e952f"},
+    {"name": "rocm_sdk_libraries-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-libraries/rocm_sdk_libraries-10.1.0-py3-none-win_amd64.whl", "size": 118645973, "sha256": "0c34bafbb4aa626cc710d8b130bb314f591194c3d79eeb5892b755ea0be06159"}
+   ],
+   "cards": {
+    "gfx1030": {"unpackedBytes": 73061249, "files": [
+     {"name": "rocm_sdk_device_gfx1030-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1030/rocm_sdk_device_gfx1030-10.1.0-py3-none-win_amd64.whl", "size": 55388018, "sha256": "f7c850ae8f17de48d9df65ada67eba09cfa75c78a602e81b518398b7b1f0ff0c"}
+    ]},
+    "gfx1031": {"unpackedBytes": 72818167, "files": [
+     {"name": "rocm_sdk_device_gfx1031-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1031/rocm_sdk_device_gfx1031-10.1.0-py3-none-win_amd64.whl", "size": 55157294, "sha256": "88e5ba38500344502eeb0e146e1d1240256277c2f9c4818f80b0deb0fb5e9339"}
+    ]},
+    "gfx1032": {"unpackedBytes": 72817935, "files": [
+     {"name": "rocm_sdk_device_gfx1032-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1032/rocm_sdk_device_gfx1032-10.1.0-py3-none-win_amd64.whl", "size": 55158650, "sha256": "9dc3058daec37c7ad7ac9b003c0f34a81fbe12059758213a4cc0726355ccb275"}
+    ]},
+    "gfx1100": {"unpackedBytes": 459792402, "files": [
+     {"name": "rocm_sdk_device_gfx1100-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1100/rocm_sdk_device_gfx1100-10.1.0-py3-none-win_amd64.whl", "size": 201201815, "sha256": "89b6fc9b76c0ea8cbf437e53c5bf0cd992a2f642ec6ddd34829a94f07f89b0b0"}
+    ]},
+    "gfx1101": {"unpackedBytes": 448889020, "files": [
+     {"name": "rocm_sdk_device_gfx1101-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1101/rocm_sdk_device_gfx1101-10.1.0-py3-none-win_amd64.whl", "size": 196911954, "sha256": "ac33a8e1e4b23a93a28f8f5770dd7b07c40d7591db1046210be10aa53dca30d7"}
+    ]},
+    "gfx1102": {"unpackedBytes": 443543867, "files": [
+     {"name": "rocm_sdk_device_gfx1102-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1102/rocm_sdk_device_gfx1102-10.1.0-py3-none-win_amd64.whl", "size": 194129369, "sha256": "eef6cd62c3795517ff5c003c39c6d25c2f6f3b8340e90046d83b985f7e533de5"}
+    ]},
+    "gfx1200": {"unpackedBytes": 629072088, "files": [
+     {"name": "rocm_sdk_device_gfx1200-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1200/rocm_sdk_device_gfx1200-10.1.0-py3-none-win_amd64.whl", "size": 378463821, "sha256": "8b670bee24ca4fc6c13c1eb58e9c6c39929913107ce00a8661c4db9d3e39d9fa"}
+    ]},
+    "gfx1201": {"unpackedBytes": 563655838, "files": [
+     {"name": "rocm_sdk_device_gfx1201-10.1.0-py3-none-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm-sdk-device-gfx1201/rocm_sdk_device_gfx1201-10.1.0-py3-none-win_amd64.whl", "size": 314133708, "sha256": "56085e8f865b6b96c230fe8d1731074103553d0d958a31be13907d01e558fd0e"}
+    ]}
+   }
   },
   {
    "id": "whisper-large-v3",
@@ -181,6 +223,49 @@
     {"name": "plda/xvec_transform.npz", "url": "https://huggingface.co/pyannote/speaker-diarization-community-1/resolve/3533c8cf8e369892e6b79ff1bf80f7b0286a54ee/plda/xvec_transform.npz", "size": 134376, "sha256": "325f1ce8e48f7e55e9c8aa47e05d2766b7c48c4b25b8de8dd751e7a4cc5fbe8f"},
     {"name": "segmentation/pytorch_model.bin", "url": "https://huggingface.co/pyannote/speaker-diarization-community-1/resolve/3533c8cf8e369892e6b79ff1bf80f7b0286a54ee/segmentation/pytorch_model.bin", "size": 5906507, "sha256": "7ad24338d844fb95985486eb1a464e32d229f6d7a03c9abe60f978bacf3f816e"}
    ]
+  },
+  {
+   "id": "rocm-torch",
+   "title": "AMD graphics engine for speaker labels (PyTorch 2.12, ROCm 10.1)",
+   "kind": "rocm-torch",
+   "priority": 6,
+   "licence": "BSD-3-Clause AND BSD-2-Clause AND MIT",
+   "required_for": ["speakers"],
+   "gpu_tier": ["high", "mid"],
+   "auth": "huggingface",
+   "dir": "tools/rocm-torch",
+   "unpackedBytes": 395974328,
+   "files": [
+    {"name": "torch-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/torch/torch-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 114182323, "sha256": "965d6455aababa3f108498dece44db9e27b988e632fea9df840ff0313478db2c"},
+    {"name": "torchaudio-2.11.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/torchaudio/torchaudio-2.11.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 337705, "sha256": "adaa33c2158f899724c6b27e23187c1d87f837e830cce0e57d8952c11292b766"},
+    {"name": "rocm-10.1.0.tar.gz", "url": "https://stable.repo.amd.com/rocm/whl-next/rocm/rocm-10.1.0.tar.gz", "size": 27536, "sha256": "e6616e62ebd1324031681e6e59349d46ee4f143a8d8f4f901a91c35c993041fc"}
+   ],
+   "cards": {
+    "gfx1030": {"unpackedBytes": 43174295, "files": [
+     {"name": "amd_torch_device_gfx1030-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1030/amd_torch_device_gfx1030-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 43007326, "sha256": "6a249d04ab9a39b369dd0454ca2904597c443f88eea65426aa7f3453a2801f7b"}
+    ]},
+    "gfx1031": {"unpackedBytes": 43267268, "files": [
+     {"name": "amd_torch_device_gfx1031-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1031/amd_torch_device_gfx1031-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 43095088, "sha256": "c415d960662c2e8d081e3a472d3111778dd807093978b29ede8b528b3809995f"}
+    ]},
+    "gfx1032": {"unpackedBytes": 43267057, "files": [
+     {"name": "amd_torch_device_gfx1032-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1032/amd_torch_device_gfx1032-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 43095362, "sha256": "67139a9002241da879f60553cc658294865417b79e09e8915c753af13c817c22"}
+    ]},
+    "gfx1100": {"unpackedBytes": 49370987, "files": [
+     {"name": "amd_torch_device_gfx1100-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1100/amd_torch_device_gfx1100-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 49210237, "sha256": "c33c7bf4855f66bf570c8a7a3586cae4a52a8b5c75bd558ae542124156b2c0d5"}
+    ]},
+    "gfx1101": {"unpackedBytes": 49302140, "files": [
+     {"name": "amd_torch_device_gfx1101-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1101/amd_torch_device_gfx1101-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 49144635, "sha256": "0a4e2136454710bc6876caf573fa361550ba0e12f7ea140b916ca1f87e2b6640"}
+    ]},
+    "gfx1102": {"unpackedBytes": 49542626, "files": [
+     {"name": "amd_torch_device_gfx1102-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1102/amd_torch_device_gfx1102-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 49378299, "sha256": "6c48bf88b2074bd11935ad802a52be4acb021547d74698576cdc731d68cd3d67"}
+    ]},
+    "gfx1200": {"unpackedBytes": 50013630, "files": [
+     {"name": "amd_torch_device_gfx1200-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1200/amd_torch_device_gfx1200-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 49840250, "sha256": "696651ed049916575f630653415bce2fa3cd6bb6e17ac90e26faa1534e619795"}
+    ]},
+    "gfx1201": {"unpackedBytes": 50089163, "files": [
+     {"name": "amd_torch_device_gfx1201-2.12.0+rocm10.1.0-cp312-cp312-win_amd64.whl", "url": "https://stable.repo.amd.com/rocm/whl-next/amd-torch-device-gfx1201/amd_torch_device_gfx1201-2.12.0%2Brocm10.1.0-cp312-cp312-win_amd64.whl", "size": 49920132, "sha256": "ddae8f66d6cc5945eab1a0407c1bf0e605f64ab1865f2ec22118bd8c2cae26a7"}
+    ]}
+   }
   },
   {
    "id": "game-assets",

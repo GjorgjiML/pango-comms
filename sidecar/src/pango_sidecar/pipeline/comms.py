@@ -98,9 +98,12 @@ def _runtime(asset, folder: Path, n_ctx: int, gpu_layers: int, slow: bool, note:
 
 
 def plan_runtimes(candidates: list[tuple[Any, Path]], free_mb: int | None, cap_mb: int = CAP_MB,
-                  integrated: bool = False) -> list[Runtime]:
+                  integrated: bool = False, backend: str = "cuda") -> list[Runtime]:
     """Ways to run, best first: the biggest model that fits in min(free VRAM, cap) at the longest context,
-    shorter contexts, then the smallest model with some layers on the GPU, then the graphics chip, then the CPU."""
+    shorter contexts, then the smallest model with some layers on the GPU, then the graphics chip, then the CPU.
+
+    `backend` is what runs layers on a card with its own memory: cuda, or vulkan for a Radeon RX. `integrated`
+    is for a graphics chip whose free memory nothing reports."""
     ordered = sorted(candidates, key=lambda c: -c[0].size)
     budget = min(free_mb, cap_mb) if free_mb else 0
     plans: list[Runtime] = []
@@ -110,7 +113,7 @@ def plan_runtimes(candidates: list[tuple[Any, Path]], free_mb: int | None, cap_m
             need = math.ceil((asset.size + kv * n_ctx) / MIB) + OVERHEAD_MB
             if free_mb is not None and need <= budget:
                 note = None if n_ctx == CONTEXTS[0] else f"Context cut to {n_ctx} tokens to fit {budget} MiB of VRAM."
-                plans.append(_runtime(asset, folder, n_ctx, -1, False, note))
+                plans.append(_runtime(asset, folder, n_ctx, -1, False, note, backend=backend))
     smallest, folder = ordered[-1]
     if integrated and free_mb is None:
         plans.append(_runtime(smallest, folder, 4096, -1, False, "Running on the graphics chip.",
@@ -122,7 +125,8 @@ def plan_runtimes(candidates: list[tuple[Any, Path]], free_mb: int | None, cap_m
         n = min(layers - 1, math.floor(layers * room * MIB / smallest.size)) if room > 0 else 0
         if n > 0:
             plans.append(_runtime(smallest, folder, SLOW_CONTEXT, n, True,
-                                  f"Slow mode: {n} of {layers} layers fit in {budget} MiB of free VRAM."))
+                                  f"Slow mode: {n} of {layers} layers fit in {budget} MiB of free VRAM.",
+                                  backend=backend))
     if integrated:
         why = "the graphics chip could not load the model"
     elif free_mb is None:
@@ -289,7 +293,7 @@ def _used_mb() -> int | None:
     from ..assets import hardware
 
     card = hardware.gpu()
-    return card.total_mb - card.free_mb if card else None
+    return card.total_mb - card.free_mb if card and card.free_mb is not None else None
 
 
 def _free_mb() -> int | None:
@@ -297,6 +301,15 @@ def _free_mb() -> int | None:
 
     card = hardware.gpu()
     return card.free_mb if card else None
+
+
+def plans_for(card: Any | None, candidates: list[tuple[Any, Path]]) -> list[Runtime]:
+    """`plan_runtimes` for this PC's graphics card."""
+    if card is None:
+        return plan_runtimes(candidates, None)
+    if card.kind == "nvidia":
+        return plan_runtimes(candidates, card.free_mb)
+    return plan_runtimes(candidates, card.free_mb, integrated=card.free_mb is None, backend="vulkan")
 
 
 def inputs_hash(analysis: dict[str, Any], cache: Path) -> str:
@@ -486,11 +499,7 @@ def run(analysis: dict[str, Any], cache: Path, ctx: Any | None = None, *, manage
         enqueue(cache)
         return {**base, "status": "queued", "reason": "no-model", "family": family, "rounds": []}
     with gpu.exclusive(ctx, "comms", "Waiting for the GPU to score comms"):
-        card = hardware.gpu()
-        nvidia = card is not None and card.kind == "nvidia"
-        return _score_all(analysis, cache, ctx, plan_runtimes(
-            candidates, card.free_mb if nvidia else None,
-            integrated=card is not None and card.kind == "vulkan"), family)
+        return _score_all(analysis, cache, ctx, plans_for(hardware.gpu(), candidates), family)
 
 
 def _score_all(analysis: dict[str, Any], cache: Path, ctx: Any | None, plans: list[Runtime],

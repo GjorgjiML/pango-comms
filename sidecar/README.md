@@ -21,6 +21,18 @@ Try the protocol by hand:
 '{"id":"1","method":"ping"}' | uv run pango-sidecar
 ```
 
+## Radeon RX cards
+
+AMD's speech engine is not a uv extra. The app's Downloads panel puts it in `tools/rocm`, or:
+
+```powershell
+uv run pango-sidecar assets download
+uv run pango-sidecar gpu-check --clip "D:\VODs\match.mp4"
+```
+
+`gpu-check` tests speech, comms and speaker labels on the card, compares a minute of the clip with the
+processor and saves `%LOCALAPPDATA%\IcarusPango\gpu_check.json`. See `../SPEC.md` §14.7.
+
 ## Layout
 
 - `src/pango_sidecar/protocol.py` – NDJSON framing, request dispatch, progress events

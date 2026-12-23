@@ -2,7 +2,8 @@
 """Stage 6: comms transcription with faster-whisper.
 
 Presets: `accurate` = large-v3 fp16 on CUDA, `fast` = large-v3-turbo fp16 on CUDA, `cpu` = small int8 (used
-automatically, with a warning, when no CUDA GPU is usable). Settings: language "en", Silero VAD, no conditioning
+automatically, with a warning, when no GPU is usable). A Radeon RX card runs the same two GPU presets through
+AMD's build of CTranslate2 (`assets/rocm.py`), which also calls its device "cuda". Settings: language "en", Silero VAD, no conditioning
 on previous text (anti-hallucination), word timestamps, and an initial prompt + hotwords from the vocab for the map.
 
 Each round is transcribed as its own window so results stream to the UI round by round. A round owns the audio
@@ -22,7 +23,7 @@ import sys
 import time
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -98,6 +99,8 @@ class Preset:
     device: str
     compute_type: str
     beam_size: int = 5
+    device_index: int = 0
+    radeon: bool = False
 
 
 PRESETS = {
@@ -133,10 +136,16 @@ def preset_for(name: str) -> Preset:
 
 
 def model_status(preset: str) -> dict[str, Any]:
-    p = preset_for(preset)
+    """What this preset would use here. Without a usable GPU that is the small model, whatever was asked for."""
+    from ..assets import rocm
+
+    usable = cuda_available()
+    p = preset_for(preset if usable else "cpu")
     spec = MODELS[p.model]
+    radeon = None if usable else rocm.card()
     return {"preset": preset, "model": spec.name, "present": model_present(spec), "bytes": spec.size,
-            "licence": spec.licence, "cuda": cuda_available()}
+            "licence": spec.licence, "cuda": usable,
+            "gpuNote": rocm.check(radeon).reason if radeon else None}
 
 
 def download_model(spec: ModelSpec, ctx: Context | None = None, root: Path | None = None,
@@ -200,6 +209,13 @@ def register_cuda_dlls() -> list[str]:
 
 
 def cuda_available() -> bool:
+    """A GPU can transcribe here. For a Radeon card this must not import ctranslate2: that would load the
+    installed build, and AMD's could then not be used until a restart."""
+    from ..assets import rocm
+
+    radeon = rocm.card()
+    if radeon is not None:
+        return rocm.check(radeon).ok
     try:
         import ctranslate2
     except ImportError:
@@ -210,40 +226,92 @@ def cuda_available() -> bool:
         return False
 
 
+ON_PROCESSOR = "Comms were transcribed on the processor with the small model."
+
+
+def _gpu_problem(radeon: Any | None, ctx: Context | None) -> str | None:
+    """Why the GPU presets can't run here, as a warning for the match, or None when they can."""
+    from ..assets import hardware, rocm
+
+    if radeon is not None:
+        tried = rocm.check(radeon, ctx=ctx)
+        return None if tried.ok else f"{tried.reason} {ON_PROCESSOR}"
+    register_cuda_dlls()
+    if cuda_available():
+        return None
+    card = hardware.gpu()
+    if card is not None and card.kind != "nvidia":
+        return (f"{card.name} can't run the speech model, so comms were transcribed on the processor "
+                "with the small model.")
+    return "No NVIDIA GPU was usable, so comms were transcribed on the processor with the small model."
+
+
+def _need_model(spec: ModelSpec, ctx: Context | None, allow_download: bool, root: Path | None) -> None:
+    if model_present(spec, root):
+        return
+    if not allow_download:
+        raise SidecarError("MODEL_MISSING", f"{spec.name} is not downloaded",
+                           f"The {spec.name} speech model ({spec.size / 1e9:.1f} GB) needs a one-time download.")
+    download_model(spec, ctx, root)
+
+
 def load_model(preset_name: str, ctx: Context | None = None, allow_download: bool = False,
                root: Path | None = None) -> tuple[Any, Preset, list[str]]:
-    """The WhisperModel for a preset, falling back to the CPU preset without CUDA. Returns (model, preset, warnings)."""
-    warnings: list[str] = []
-    preset = preset_for(preset_name)
-    if preset.device == "cuda":
-        register_cuda_dlls()
-        if not cuda_available():
-            from ..assets import hardware
+    """The WhisperModel for a preset, falling back to the CPU preset without a GPU. Returns (model, preset, warnings)."""
+    from ..assets import rocm
 
-            card = hardware.gpu()
-            if card is not None and card.kind != "nvidia":
-                warnings.append(
-                    f"{card.name} can't run the speech model, so comms were transcribed on the processor "
-                    "with the small model.")
-            else:
-                warnings.append(
-                    "No NVIDIA GPU was usable, so comms were transcribed on the processor with the small model.")
-            preset = PRESETS["cpu"]
+    preset = preset_for(preset_name)
+    if preset.device == "cpu":
+        return _build(preset, ctx, allow_download, root), preset, []
+    radeon = rocm.card()
+    problem = _gpu_problem(radeon, ctx)
+    if problem is None and radeon is None:
+        return _build(preset, ctx, allow_download, root), preset, []
+    if problem is None:
+        _need_model(MODELS[preset.model], ctx, allow_download, root)
+        tried = rocm.check(radeon, model_dir(MODELS[preset.model], root), ctx)
+        where = rocm.folder(rocm.SPEECH, radeon.gfx)
+        problem = f"{tried.reason} {ON_PROCESSOR}"
+        if tried.ok and where is not None:
+            rocm.activate(where)
+            preset = replace(preset, device_index=tried.device, radeon=True)
+            try:
+                return _build(preset, ctx, allow_download, root), preset, []
+            except (RuntimeError, OSError, ImportError) as exc:
+                problem = f"{radeon_failure(exc)} {ON_PROCESSOR}"
+                if not rocm.loaded():
+                    rocm.deactivate(where)
+    preset = PRESETS["cpu"]
+    return _build(preset, ctx, allow_download, root), preset, [problem]
+
+
+def radeon_driver() -> str | None:
+    """The driver of the Radeon card speech would use, or None on every other PC."""
+    from ..assets import rocm
+
+    card = rocm.card()
+    return card.driver if card else None
+
+
+def radeon_failure(exc: Exception) -> str:
+    if "out of memory" in str(exc).lower():
+        return "The graphics card ran out of memory for the speech model."
+    return f"The AMD speech engine stopped ({str(exc)[:160]})."
+
+
+def _build(preset: Preset, ctx: Context | None, allow_download: bool, root: Path | None) -> Any:
     spec = MODELS[preset.model]
-    if not model_present(spec, root):
-        if not allow_download:
-            raise SidecarError("MODEL_MISSING", f"{spec.name} is not downloaded",
-                               f"The {spec.name} speech model ({spec.size / 1e9:.1f} GB) needs a one-time download.")
-        download_model(spec, ctx, root)
+    _need_model(spec, ctx, allow_download, root)
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:
+        if preset.radeon and not isinstance(exc, ModuleNotFoundError):
+            raise  # AMD's libraries didn't load here; load_model goes on with the processor
         raise SidecarError("ASR_MISSING", "faster-whisper is not installed",
                            "Transcription isn't installed. Run uv sync --extra asr in the sidecar folder.") from exc
     threads = os.cpu_count() or 4
-    model = WhisperModel(str(model_dir(spec, root)), device=preset.device, compute_type=preset.compute_type,
-                         cpu_threads=threads if preset.device == "cpu" else 0)
-    return model, preset, warnings
+    return WhisperModel(str(model_dir(spec, root)), device=preset.device, device_index=preset.device_index,
+                        compute_type=preset.compute_type, cpu_threads=threads if preset.device == "cpu" else 0)
 
 
 @dataclass(frozen=True)

@@ -5,6 +5,9 @@ Two files at most download at once, lowest `priority` first. What the user asked
 `<local>/downloads.json`, so a restart picks the queue back up and `fetch` resumes each partial file. A
 network failure waits and tries again on its own; a refused or mismatched file stops with a reason. A
 download that would leave less than 2 GB free doesn't start.
+
+An entry with `cards` is AMD's engine for one chip. Only a PC with one of those chips sees it, and only the
+files for its own chip.
 """
 
 from __future__ import annotations
@@ -25,8 +28,9 @@ from urllib.parse import urlsplit
 
 from .. import settings
 from ..pipeline import assets as game_cache
+from ..pipeline import gpu as gpu_lock
 from ..protocol import SidecarError
-from . import fetch, game_assets, hardware
+from . import fetch, game_assets, hardware, pack, rocm
 from . import manifest as M
 
 log = logging.getLogger("pango_sidecar")
@@ -36,6 +40,8 @@ RESERVE_BYTES = 2 * 1024**3
 WORKERS = 2
 OFFLINE_WAIT_S = (30.0, 60.0, 120.0, 300.0)
 FILE_KINDS = ("whisper", "llm", "pyannote", "minimap")
+PACK_KINDS = ("rocm", "rocm-torch")
+SPEECH_KINDS = ("whisper", *PACK_KINDS)
 TOKEN_HOSTS = {"huggingface": "huggingface.co"}
 
 
@@ -52,6 +58,7 @@ class Job:
     window_bytes: int = 0
     files_done: int = 0
     files_total: int = 0
+    unpacking: bool = False
 
 
 def _error(exc: SidecarError) -> dict[str, str]:
@@ -66,7 +73,8 @@ class Manager:
                  gpu: Callable[[], hardware.Gpu | None] = hardware.gpu,
                  free_bytes: Callable[[Path], int] = hardware.free_bytes, clock: Callable[[], float] = time.monotonic,
                  which: Callable[[str], str | None] = shutil.which):
-        self.assets = assets if assets is not None else M.load()
+        self._all = assets if assets is not None else M.load()
+        self._mine: list[M.Asset] | None = None
         self._storage = storage
         self._models = models or _models_root
         self._cache = cache
@@ -85,6 +93,15 @@ class Manager:
         self._cv = threading.Condition()
         self._resumed = False
         self.on_installed: list[Callable[[M.Asset], None]] = []
+
+    @property
+    def assets(self) -> list[M.Asset]:
+        """The manifest as this PC sees it."""
+        if self._mine is None:
+            card = self.card() if any(a.cards for a in self._all) else None
+            found = [a.for_card(card.gfx if card else None) for a in self._all]
+            self._mine = [a for a in found if a is not None]
+        return self._mine
 
     # Paths and checks
 
@@ -115,6 +132,8 @@ class Manager:
             return False
         if asset.kind == "game-assets":
             return (d / "manifest.json").is_file() and game_cache.available(d)
+        if asset.kind in PACK_KINDS:
+            return pack.intact(d, asset)
         if asset.kind == "tool":
             exe = ".exe" if sys.platform == "win32" else ""
             return _read(d / ".verified") == asset.files[0].sha256 and all(
@@ -136,10 +155,12 @@ class Manager:
             return 0
         if asset.kind == "game-assets":
             return sum(p.stat().st_size for p in d.rglob("*") if p.is_file())
+        if asset.kind in PACK_KINDS and self.installed(asset):
+            return pack.unpacked_bytes(d)
         total = 0
         for f in asset.files:
             target = d / f.name
-            if asset.kind == "tool":
+            if asset.kind in ("tool", *PACK_KINDS):
                 target = d / "_download" / f.name
             part = fetch.part_path(target)
             total += target.stat().st_size if target.is_file() else part.stat().st_size if part.is_file() else 0
@@ -154,16 +175,21 @@ class Manager:
 
     def recommended(self) -> list[str]:
         """Per kind, the first asset suited to this PC's tier; the LLM follows the chosen family."""
-        tier = hardware.tier_for(self.card())
+        card = self.card()
+        comms, speech = hardware.tier_for(card), hardware.speech_tier(card, rocm.failed(card))
         family = settings.load()["llmFamily"]
         picked: dict[str, str] = {}
         for a in self.assets:
-            if tier not in a.gpu_tier or (a.kind == "llm" and a.family != family):
+            if (speech if a.kind in SPEECH_KINDS else comms) not in a.gpu_tier or (a.kind == "llm" and a.family != family):
                 continue
             if a.auth and not self._token():
                 continue
             picked.setdefault(a.kind if a.kind in M.ALTERNATIVE_KINDS else a.id, a.id)
-        return [a.id for a in self.assets if a.id in picked.values()]
+        chosen = set(picked.values())
+        if card is not None and card.gfx and speech != "low":
+            # A Radeon card can still fail on a match. The processor's model is then already here.
+            chosen |= {a.id for a in self.assets if a.kind == "whisper" and "low" in a.gpu_tier}
+        return [a.id for a in self.assets if a.id in chosen]
 
     def pick(self, kind: str, family: str | None = None) -> M.Asset | None:
         """The installed asset of `kind` this PC should use, preferring the recommended one."""
@@ -289,6 +315,7 @@ class Manager:
                 state = job.state if job else None
                 error, speed = (job.error, job.speed) if job else (None, 0.0)
                 files = (job.files_done, job.files_total) if job else (0, 0)
+                unpacking = job is not None and job.unpacking
             if installed and state not in ("downloading",):
                 state = "installed"
             elif state is None:
@@ -296,18 +323,23 @@ class Manager:
                          else "needs_token" if a.auth and not self._token() else "idle")
             disk = self.on_disk(a)
             done = disk if a.kind != "game-assets" else (files[0] / files[1] * a.size if files[1] else 0)
+            if a.kind in PACK_KINDS and installed:
+                done = a.size  # the archives are gone, and what they held is another size
             rows.append({
                 "id": a.id, "title": a.title, "kind": a.kind, "family": a.family, "licence": a.licence,
                 "priority": a.priority, "requiredFor": list(a.required_for), "gpuTier": list(a.gpu_tier),
                 "bytes": a.size, "doneBytes": min(done, a.size) if a.size else 0, "onDiskBytes": disk,
                 "speed": round(speed), "etaS": round((a.size - done) / speed) if speed > 0 and a.size else None,
                 "filesDone": files[0], "filesTotal": files[1], "state": state, "installed": installed,
-                "recommended": a.id in rec, "downloadable": a.downloadable or a.kind == "game-assets",
+                "recommended": a.id in rec, "unpacking": unpacking, "downloadable": a.downloadable or a.kind == "game-assets",
                 "auth": a.auth, "note": a.note, "error": error,
                 "path": self.on_path(a) or str(self.path(a) or ""),
             })
-        return {"assets": rows, "hardware": hardware.describe(self.card(), storage), "settings": settings.load(),
+        card = self.card()
+        described = {**hardware.describe(card, storage, rocm.failed(card)), "speech": rocm.status(card)}
+        return {"assets": rows, "hardware": described, "settings": settings.load(),
                 "recommended": [r["id"] for r in rows if r["recommended"]], "active": self.active(),
+                "working": gpu_lock.busy(),
                 "storageBytes": sum(r["onDiskBytes"] for r in rows if r["kind"] != "env")}
 
     # Verify and move
@@ -315,7 +347,7 @@ class Manager:
     def verify(self, ids: list[str] | None = None, on_progress: Callable[[float, str], None] = lambda _p, _m: None
                ) -> list[dict[str, Any]]:
         """Re-hash installed files against their pins. A broken asset loses its stamp so it reads as missing."""
-        targets = [a for a in self.assets if (ids is None or a.id in ids) and a.kind in (*FILE_KINDS, "tool")
+        targets = [a for a in self.assets if (ids is None or a.id in ids) and a.kind in (*FILE_KINDS, *PACK_KINDS, "tool")
                    and self.installed(a)]
         total = sum(a.size for a in targets) or 1
         seen = 0
@@ -323,7 +355,7 @@ class Manager:
         for a in targets:
             d = self.path(a)
             bad = []
-            for f in a.files if a.kind != "tool" else ():
+            for f in a.files if a.kind in FILE_KINDS else ():
                 path = d / f.name
                 on_progress(seen / total, f"Checking {a.title}")
                 ok = path.is_file() and path.stat().st_size == f.size and (
@@ -331,6 +363,10 @@ class Manager:
                 seen += f.size
                 if not ok:
                     bad.append(f.name)
+            if a.kind in PACK_KINDS:
+                on_progress(seen / total, f"Checking {a.title}")
+                bad = pack.broken(d)
+                seen += a.size
             if a.kind == "tool":
                 seen += a.size
                 if not any(d.glob("*.exe")):
@@ -347,6 +383,9 @@ class Manager:
         """Move models and tools to `new_root`, then point settings there. Downloads must be paused first."""
         if self.active():
             raise SidecarError("BUSY", "downloads are running", "Pause the downloads before moving them.")
+        if rocm.loaded():
+            raise SidecarError("BUSY", "the AMD speech engine is loaded",
+                               "Close Pango, open it again, and move the folder before transcribing a match.")
         old_root = self._storage()
         new_root = Path(new_root)
         if new_root.resolve() == old_root.resolve():
@@ -445,7 +484,7 @@ class Manager:
         d = self.path(asset)
         if d is None:
             return
-        remaining = asset.size - self.on_disk(asset)
+        remaining = asset.size + asset.unpacked - self.on_disk(asset)
         free = self._free(d)
         if asset.size and free - remaining < RESERVE_BYTES:
             gb = (remaining + RESERVE_BYTES - free) / 1024**3
@@ -462,6 +501,9 @@ class Manager:
             return
         if asset.kind == "tool":
             self._install_tool(job, d)
+            return
+        if asset.kind in PACK_KINDS:
+            self._install_pack(job, d)
             return
         d.mkdir(parents=True, exist_ok=True)
         (d / ".verified").unlink(missing_ok=True)
@@ -495,6 +537,22 @@ class Manager:
                     shutil.copyfileobj(src, dst)
         (d / ".verified").write_text(spec.sha256 or "", encoding="utf-8")
         shutil.rmtree(d / "_download", ignore_errors=True)
+
+    def _install_pack(self, job: Job, d: Path) -> None:
+        for f in job.asset.files:
+            archive = d / pack.DOWNLOADS / f.name
+            if not (archive.is_file() and archive.stat().st_size == f.size):
+                self._fetch(f, archive, **self._hooks(job))
+        job.unpacking, job.speed = True, 0.0
+        try:
+            pack.unpack(job.asset, d, should_stop=lambda: job.stop is not None)
+        except (zipfile.BadZipFile, ValueError) as exc:
+            shutil.rmtree(d / pack.DOWNLOADS, ignore_errors=True)
+            raise SidecarError("UNPACK_FAILED", f"{type(exc).__name__}: {exc}",
+                               f"{job.asset.title} couldn't be unpacked. Download it again.") from exc
+        finally:
+            job.unpacking = False
+        rocm.forget_test()
 
     def _token_for(self, asset: M.Asset) -> str | None:
         if not asset.auth:
@@ -532,7 +590,7 @@ class Manager:
             return
         for f in asset.files:
             fetch.part_path(d / f.name).unlink(missing_ok=True)
-        if asset.kind == "tool":
+        if asset.kind in ("tool", *PACK_KINDS):
             shutil.rmtree(d / "_download", ignore_errors=True)
 
 

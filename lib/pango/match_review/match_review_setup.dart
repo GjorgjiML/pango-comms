@@ -427,7 +427,7 @@ class _MatchReviewSetupState extends ConsumerState<MatchReviewSetup> {
           ),
         ] else ...[
           const SizedBox(height: 16),
-          const _Note(PangoStrings.noGpu),
+          _Note(PangoStrings.noGpu(model?['gpuNote'] as String?)),
         ],
         if (model != null && !modelPresent) ...[
           const SizedBox(height: 12),

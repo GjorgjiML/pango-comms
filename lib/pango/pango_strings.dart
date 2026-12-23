@@ -30,8 +30,8 @@ abstract final class PangoStrings {
   static const transcription = 'Transcription';
   static const accurate = 'Accurate';
   static const fast = 'Fast';
-  static const noGpu =
-      'No NVIDIA GPU found, so comms will be transcribed on the CPU with a smaller model. It is slower and less accurate.';
+  static String noGpu(String? why) =>
+      '${why ?? 'No graphics card that can run the speech model was found.'} Comms will be transcribed on the processor with a smaller model. It is slower and less accurate.';
   static String untestedResolution(int height) =>
       'Round detection was tuned on 720p and 1080p video. ${height}p is untested, so rounds may be missed.';
   static String playbackCopy(String reason) =>
@@ -186,6 +186,21 @@ abstract final class PangoStrings {
       'No graphics chip was found. Transcription and the comms model run on the processor, which is slower.';
   static String graphicsLine(String name) =>
       '$name. The comms model runs on this chip. Transcription runs on the processor, with the small speech model.';
+  static String radeonLine(
+          String name, int gb, String speech, String reason) =>
+      '${gb > 0 ? '$name, $gb GB' : name}. ${switch (speech) {
+        'ready' => 'Speech and the comms model run on this card.',
+        'untested' =>
+          'The comms model runs on this card. Pango tests speech on it before the first match.',
+        'restart' => 'Restart Pango Comms to use the AMD speech engine.',
+        'failed' =>
+          '$reason Speech runs on the processor. A newer AMD driver may help.',
+        'unsupported' =>
+          "The comms model runs on this card. AMD's speech engine doesn't support it, so speech runs on the processor.",
+        _ =>
+          'The comms model runs on this card. Speech does too once the AMD speech engine below is downloaded.',
+      }}';
+  static const unpacking = 'Unpacking';
   static const setupNeeded =
       'The analysis engine needs uv and its Python packages first. They come from pinned sources and install into the sidecar folder.';
   static const storage = 'Storage';

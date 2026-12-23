@@ -169,6 +169,7 @@ class AssetsController extends Notifier<AssetsState> {
   Timer? _poll;
   bool _panelOpen = false;
   bool _starting = false;
+  bool _restarted = false;
 
   String? get _settingsRoot => ref.read(pangoSettingsRootProvider);
 
@@ -348,6 +349,15 @@ class AssetsController extends Notifier<AssetsState> {
           ];
     state = state.copyWith(status: next, justReady: ready, clearError: true);
     _schedule();
+    // The AMD speech engine arrived after this process had loaded the standard
+    // one. A fresh process picks it up, once nothing would be interrupted. If
+    // that one still asks, the panel says so instead of trying forever.
+    if (next.radeonSpeech != 'restart') {
+      _restarted = false;
+    } else if (!_restarted && !next.active && !next.working && _client.idle) {
+      _restarted = true;
+      unawaited(_client.stop());
+    }
   }
 
   Future<void> _saveSettings(PangoSettings settings) async {

@@ -1,5 +1,6 @@
 # Icarus Pango addition — Apache-2.0
-"""Command-line tools beside the NDJSON server: `assets`, `probe`, `analyze-comms`, `eval comms`.
+"""Command-line tools beside the NDJSON server: `assets`, `probe`, `analyze-comms`, `eval comms`,
+`gpu-check`.
 
 Results go to stdout as JSON or a table; progress goes to stderr.
 """
@@ -41,13 +42,23 @@ class ConsoleContext:
                   file=sys.stderr, flush=True)
 
 
+def _gpu_line(hw: dict[str, Any]) -> str:
+    gpu = hw["gpu"]
+    tiers = f"comms tier {hw['tier']}, speech tier {hw['speechTier']}"
+    if not gpu:
+        return f"GPU: none found, {tiers}"
+    if gpu["kind"] == "vulkan" and not gpu["discrete"]:
+        return f"GPU: {gpu['name']} (graphics chip), {tiers}"
+    free = "free unknown" if gpu["free_mb"] is None else f"{gpu['free_mb']} free"
+    speech = hw.get("speech")
+    return (f"GPU: {gpu['name']} {gpu['total_mb']} MiB ({free}), {tiers}"
+            + (f", {gpu['gfx'] or 'unknown chip'}, AMD speech engine {speech['state']}" if speech else ""))
+
+
 def _table(status: dict[str, Any]) -> str:
     hw = status["hardware"]
-    gpu = hw["gpu"]
     lines = [
-        (f"GPU: {gpu['name']} (graphics chip), tier {hw['tier']}" if hw.get("backend") == "vulkan"
-         else f"GPU: {gpu['name']} {gpu['total_mb']} MiB ({gpu['free_mb']} free), tier {hw['tier']}") if gpu
-        else f"GPU: none found, tier {hw['tier']}",
+        _gpu_line(hw),
         f"Storage: {hw['storage']} ({_gb(hw['freeDiskBytes'])} free), Pango uses {_gb(status['storageBytes'])}",
         "",
         f"{'id':26} {'state':12} {'size':>9} {'done':>9}  rec",
@@ -131,7 +142,17 @@ def _eval(args: argparse.Namespace) -> int:
     return eval_comms.main(args)
 
 
+def _gpu_check(args: argparse.Namespace) -> int:
+    from . import gpu_check
+
+    return gpu_check.main(args)
+
+
 def add_commands(sub: argparse._SubParsersAction) -> None:
+    check = sub.add_parser("gpu-check", help="test speech, comms and speaker labels on a Radeon card")
+    check.add_argument("--clip", help="a video or 16 kHz mono WAV to compare the card with the processor on")
+    check.add_argument("--seconds", type=int, default=60, help="how much of the clip to use, from its middle")
+    check.set_defaults(run=_gpu_check)
     comms = sub.add_parser("analyze-comms", help="score each round's comms with the local model")
     comms.add_argument("target", help="a video file or its analysis folder")
     comms.add_argument("--family", choices=("qwen", "llama"), help="save this model family in settings first")

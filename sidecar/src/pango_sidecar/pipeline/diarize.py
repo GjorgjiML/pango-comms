@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -20,6 +21,8 @@ from typing import Any
 import numpy as np
 
 from ..protocol import SidecarError
+
+log = logging.getLogger("pango_sidecar")
 
 SKIP_NO_TOKEN = (
     "Speaker labels were skipped. Diarization needs a Hugging Face token and an agreement "
@@ -372,10 +375,27 @@ def cluster_scores(speakers: list[dict]) -> tuple[list[float], list[float]]:
 
 
 def _run_worker(wav: Path, ctx: Any | None) -> dict:
+    """The speaker worker, on AMD's PyTorch when it is installed for this card. If that run fails in any way,
+    even by crashing, the same work goes to the installed PyTorch on the processor."""
+    from ..assets import rocm
+
+    amd = rocm.torch_env(rocm.card())
+    if amd is not None:
+        try:
+            return _run_once(wav, ctx, amd)
+        except SidecarError as exc:
+            if exc.code != "DIARIZE_FAILED":
+                raise
+            log.warning("speaker labels on the Radeon card failed: %s", exc)
+            return _run_once(wav, ctx, {"PANGO_DIARIZE_CPU": "1"})
+    return _run_once(wav, ctx, {})
+
+
+def _run_once(wav: Path, ctx: Any | None, extra_env: dict[str, str]) -> dict:
     fd, name = tempfile.mkstemp(prefix="pango-diarize-", suffix=".json")
     os.close(fd)
     out = Path(name)
-    env = os.environ.copy()
+    env = {**os.environ, **extra_env}
     env["PYANNOTE_METRICS_ENABLED"] = "0"
     env["OTEL_SDK_DISABLED"] = "true"
     env["HF_HUB_OFFLINE"] = "1"

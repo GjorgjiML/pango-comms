@@ -155,6 +155,7 @@ def tally(graded: list[dict]) -> dict[str, Any]:
 
 def main(args: Any) -> int:
     from . import settings
+    from .assets import hardware
     from .assets import manager as M
 
     family = args.family or settings.load()["llmFamily"]
@@ -163,7 +164,7 @@ def main(args: Any) -> int:
     if not candidates or not comms.engine_ready():
         print(json.dumps({"error": f"no installed {family} model, or llama-cpp-python is missing"}))
         return 1
-    plans = comms.plan_runtimes(candidates, comms._free_mb())
+    plans = comms.plans_for(hardware.gpu(), candidates)
     system = P.system_prompt(V.load(), "haven", {"Blue": ["Jett"], "Red": ["Omen"]})
     graded: list[dict] = []
     with comms.Worker(plans[0], None) as worker:

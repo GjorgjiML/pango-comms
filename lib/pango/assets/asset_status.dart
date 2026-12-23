@@ -58,6 +58,7 @@ class AssetRow {
     this.error,
     this.path = '',
     this.priority = 0,
+    this.unpacking = false,
   });
 
   factory AssetRow.fromJson(Map<String, dynamic> json) {
@@ -85,6 +86,7 @@ class AssetRow {
               '${error['userMessage'] ?? error['message']}'),
       path: '${json['path'] ?? ''}',
       priority: (json['priority'] as num?)?.toInt() ?? 0,
+      unpacking: json['unpacking'] == true,
     );
   }
 
@@ -107,6 +109,9 @@ class AssetRow {
   final AssetError? error;
   final String path;
   final int priority;
+
+  /// The archives are here and are being unpacked.
+  final bool unpacking;
 
   bool get installed => state == AssetState.installed;
 
@@ -138,11 +143,15 @@ class AssetsStatus {
     this.freeDiskBytes = 0,
     this.storageBytes = 0,
     this.active = false,
+    this.working = false,
+    this.radeonSpeech,
+    this.radeonReason = '',
   });
 
   factory AssetsStatus.fromJson(Map<String, dynamic> json) {
     final hardware = (json['hardware'] as Map?)?.cast<String, dynamic>() ?? {};
     final gpu = (hardware['gpu'] as Map?)?.cast<String, dynamic>();
+    final speech = (hardware['speech'] as Map?)?.cast<String, dynamic>();
     return AssetsStatus(
       assets: [
         for (final a in json['assets'] as List? ?? const [])
@@ -156,6 +165,9 @@ class AssetsStatus {
       freeDiskBytes: (hardware['freeDiskBytes'] as num?)?.toInt() ?? 0,
       storageBytes: (json['storageBytes'] as num?)?.toInt() ?? 0,
       active: json['active'] == true,
+      working: json['working'] == true,
+      radeonSpeech: speech?['state'] as String?,
+      radeonReason: '${speech?['reason'] ?? ''}',
     );
   }
 
@@ -170,6 +182,16 @@ class AssetsStatus {
   final int freeDiskBytes;
   final int storageBytes;
   final bool active;
+
+  /// The sidecar is transcribing or scoring now.
+  final bool working;
+
+  /// Speech on a Radeon RX card: `missing`, `restart`, `untested`, `ready`,
+  /// `failed` or `unsupported`. Null on every other PC.
+  final String? radeonSpeech;
+
+  /// Why speech doesn't work on the card, when it failed.
+  final String radeonReason;
 
   List<AssetRow> get recommended =>
       assets.where((a) => a.recommended).toList();

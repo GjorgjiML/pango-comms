@@ -128,7 +128,13 @@ class _DownloadsPanelState extends ConsumerState<DownloadsPanel> {
                 ],
                 if (status != null)
                   Text(
-                    status.backend == 'vulkan' && status.gpuName != null
+                    status.radeonSpeech != null && status.gpuName != null
+                        ? PangoStrings.radeonLine(
+                            status.gpuName!,
+                            ((status.gpuTotalMb ?? 0) / 1024).round(),
+                            status.radeonSpeech!,
+                            status.radeonReason)
+                        : status.backend == 'vulkan' && status.gpuName != null
                         ? PangoStrings.graphicsLine(status.gpuName!)
                         : status.gpuName != null
                             ? PangoStrings.gpuLine(status.gpuName!,
@@ -372,6 +378,7 @@ class _AssetTile extends StatelessWidget {
     final size = formatBytes(a.bytes);
     return switch (a.state) {
       AssetState.installed => '${PangoStrings.installed} · ${formatBytes(a.onDiskBytes)}',
+      AssetState.downloading when a.unpacking => PangoStrings.unpacking,
       AssetState.downloading => [
           if (a.kind == 'game-assets')
             PangoStrings.filesOf(a.filesDone, a.filesTotal)
