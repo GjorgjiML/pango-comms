@@ -172,13 +172,17 @@ class MidRoundAnalyticsPanel extends StatelessWidget {
             children: [
               const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFFFFB020)),
               const SizedBox(width: 6),
-              Text(
-                'Mid-Round Strat Calling Analytics',
-                style: TextStyle(
+              Flexible(
+                child: Text(
+                  'Mid-Round Strat Calling Analytics',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: theme.foreground,
                 ),
+              ),
               ),
             ],
           ),
@@ -434,10 +438,15 @@ class SpeakerBalancePanel extends StatelessWidget {
                           style: TextStyle(fontSize: 10, color: theme.foreground),
                         ),
                       ),
-                      const Spacer(),
-                      Text(
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
                         '${s.sharePct}% airtime · ${s.talkSeconds}s · ${s.midRoundCalls} strats · ${s.overlaps} overlaps',
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 11, color: theme.mutedForeground),
+                      ),
                       ),
                     ],
                   ),

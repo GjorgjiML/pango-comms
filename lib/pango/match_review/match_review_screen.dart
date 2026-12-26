@@ -14,6 +14,7 @@ import 'package:pango/const/maps.dart';
 import 'package:pango/const/settings.dart';
 import 'package:pango/pango/assets/assets_controller.dart';
 import 'package:pango/pango/comms/comms_dashboard.dart';
+import 'package:pango/pango/comms/comms_moments.dart';
 import 'package:pango/pango/comms/comms_structure.dart';
 import 'package:pango/pango/comms/comms_focus.dart';
 import 'package:pango/pango/match_review/match_review_session.dart';
@@ -226,15 +227,16 @@ class _MatchReviewScreenState extends State<MatchReviewScreen> {
                                 rounds: _session.rounds,
                                 selected: _round,
                                 durationMs: _durationMs,
-                                midRoundMs: _session.segments.isEmpty
+                                momentMarks: _session.segments.isEmpty
                                     ? const []
-                                    : analyzeMatchCommsStructure(
-                                        rounds: _session.rounds,
-                                        segments: _session.segments,
-                                      )
-                                        .allMidRoundCalls
-                                        .map((c) => c.vodMs)
-                                        .toList(),
+                                    : [
+                                        for (final m in extractCommsMoments(
+                                          rounds: _session.rounds,
+                                          segments: _session.segments,
+                                          mapName: _session.map,
+                                        ))
+                                          (m.vodMs, m.category),
+                                      ],
                               ),
                             ),
                           ],
@@ -705,14 +707,14 @@ class _Transport extends StatelessWidget {
     required this.rounds,
     required this.selected,
     required this.durationMs,
-    this.midRoundMs = const [],
+    this.momentMarks = const [],
   });
 
   final VodPlayer player;
   final List<AnalysisRound> rounds;
   final int? selected;
   final int durationMs;
-  final List<int> midRoundMs;
+  final List<(int, MomentCategory)> momentMarks;
 
   @override
   Widget build(BuildContext context) {
@@ -744,6 +746,7 @@ class _Transport extends StatelessWidget {
               rounds: rounds,
               selected: selected,
               durationMs: durationMs,
+              momentMarks: momentMarks,
             ),
           ),
           const SizedBox(width: 12),
@@ -771,14 +774,16 @@ class RoundScrubber extends StatelessWidget {
     required this.rounds,
     required this.selected,
     required this.durationMs,
-    this.midRoundMs = const [],
+    this.momentMarks = const [],
   });
 
   final VodPlayer player;
   final List<AnalysisRound> rounds;
   final int? selected;
   final int durationMs;
-  final List<int> midRoundMs;
+
+  /// Timestamped comms moments (VOD ms + category) drawn above the track.
+  final List<(int, MomentCategory)> momentMarks;
 
   @override
   Widget build(BuildContext context) {
@@ -804,8 +809,9 @@ class RoundScrubber extends StatelessWidget {
                     for (final r in rounds)
                       timeFraction(r.vodStartMs, durationMs)
                   ],
-                  stratMarks: [
-                    for (final t in midRoundMs) timeFraction(t, durationMs)
+                  momentMarks: [
+                    for (final (t, c) in momentMarks)
+                      (timeFraction(t, durationMs), c),
                   ],
                   selected: selected == null || rounds.isEmpty
                       ? null
@@ -831,13 +837,13 @@ class _ScrubberPainter extends CustomPainter {
     required this.position,
     required this.marks,
     required this.selected,
-    this.stratMarks = const [],
+    this.momentMarks = const [],
   });
 
   final double position;
   final List<double> marks;
   final (double, double)? selected;
-  final List<double> stratMarks;
+  final List<(double, MomentCategory)> momentMarks;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -866,10 +872,24 @@ class _ScrubberPainter extends CustomPainter {
       final x = (m * size.width).roundToDouble() + 0.5;
       canvas.drawLine(Offset(x, mid - 7), Offset(x, mid + 7), tick);
     }
-    final stratPaint = Paint()..color = const Color(0xFFFFB020);
-    for (final m in stratMarks) {
+    // One lane per category above the track: macro, mid-round, trade sync,
+    // positions, abilities, each in its own colour.
+    for (final (m, c) in momentMarks) {
       final x = (m * size.width).clamp(2.0, size.width - 2.0);
-      canvas.drawCircle(Offset(x, mid - 8), 3.0, stratPaint);
+      final lane = MomentCategory.values.indexOf(c);
+      final y = 3.0 + lane * 1.9;
+      final paint = Paint()..color = c.color;
+      if (c == MomentCategory.midRound || c == MomentCategory.macro) {
+        final path = Path()
+          ..moveTo(x, y - 2)
+          ..lineTo(x + 2, y)
+          ..lineTo(x, y + 2)
+          ..lineTo(x - 2, y)
+          ..close();
+        canvas.drawPath(path, paint);
+      } else {
+        canvas.drawCircle(Offset(x, y), 1.7, paint);
+      }
     }
     canvas.drawCircle(Offset(position * size.width, mid), 6,
         Paint()..color = theme.foreground);
@@ -880,7 +900,7 @@ class _ScrubberPainter extends CustomPainter {
       old.position != position ||
       old.selected != selected ||
       old.marks.length != marks.length ||
-      old.stratMarks.length != stratMarks.length;
+      old.momentMarks.length != momentMarks.length;
 }
 
 /// The comms of one round, the line being spoken lit, following playback.

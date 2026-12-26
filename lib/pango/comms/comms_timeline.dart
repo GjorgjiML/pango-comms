@@ -9,6 +9,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:pango/const/settings.dart';
+import 'package:pango/pango/comms/comms_moments.dart';
 import 'package:pango/pango/comms/comms_structure.dart';
 import 'package:pango/pango/model/analysis.dart';
 import 'package:pango/pango/match_review/match_review_screen.dart';
@@ -18,12 +19,19 @@ class CommsTimelinePanel extends StatefulWidget {
     super.key,
     required this.rounds,
     required this.structure,
+    this.moments,
+    this.mapName,
     required this.onSelectRound,
     this.onSeek,
   });
 
   final List<AnalysisRound> rounds;
   final MatchCommsStructure structure;
+
+  /// Timestamped moments (Positions, Abilities, Macro, Mid-Round, Trade Sync).
+  /// When null they are computed from [structure] and [mapName].
+  final List<CommsMoment>? moments;
+  final String? mapName;
   final ValueChanged<int> onSelectRound;
   final ValueChanged<int>? onSeek;
 
@@ -37,6 +45,42 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
   String? _speakerFilter;
   bool _onlyMidRoundRounds = false;
   String? _selectedCallId;
+  MomentCategory? _momentFilter;
+  late List<CommsMoment> _moments;
+
+  @override
+  void didUpdateWidget(covariant CommsTimelinePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.moments != widget.moments ||
+        oldWidget.structure != widget.structure) {
+      _moments = _resolveMoments();
+    }
+  }
+
+  List<CommsMoment> _resolveMoments() {
+    final given = widget.moments;
+    if (given != null) return given;
+    final segments = <TranscriptSegment>[
+      for (final r in widget.structure.rounds)
+        for (final u in r.utterances)
+          TranscriptSegment(
+            id: u.segmentId,
+            round: u.roundIndex,
+            vodStartMs: u.vodMs,
+            vodEndMs: u.endMs,
+            speaker: u.speaker,
+            text: u.text,
+            rawText: u.text,
+            confidence: 1,
+          ),
+    ];
+    return extractCommsMoments(
+      rounds: widget.rounds,
+      segments: segments,
+      mapName: widget.mapName ?? '',
+      structure: widget.structure,
+    );
+  }
 
   @override
   void initState() {
@@ -48,6 +92,7 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
       _selectedIdx = firstWithCall;
       _selectedCallId = widget.structure.rounds[firstWithCall].midRoundCalls.first.id;
     }
+    _moments = _resolveMoments();
   }
 
   RoundStructure? get _currentRound {
@@ -77,10 +122,24 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
     }.toList()
       ..sort();
 
+    final roundMoments = [
+      for (final m in _moments)
+        if (m.roundIndex == rs.roundIndex) m,
+    ]..sort((a, b) => a.vodMs.compareTo(b.vodMs));
+    final momentSegments = {
+      for (final m in roundMoments)
+        if (_momentFilter == null || m.category == _momentFilter) m.segmentId,
+    };
+
     final filteredUtterances = [
       for (final u in rs.utterances)
         if (_typeFilter == null || u.callType == _typeFilter)
-          if (_speakerFilter == null || u.speaker == _speakerFilter) u,
+          if (_momentFilter == null || momentSegments.contains(u.segmentId))
+            if (_speakerFilter == null || u.speaker == _speakerFilter) u,
+    ];
+    final shownMoments = [
+      for (final m in roundMoments)
+        if (_momentFilter == null || m.category == _momentFilter) m,
     ];
 
     final shownRounds = [
@@ -106,12 +165,16 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
             children: [
               const Icon(Icons.timeline_rounded, size: 16, color: Color(0xFFFFB020)),
               const SizedBox(width: 6),
-              Text(
-                'Interactive Comms Timeline & Mid-Round Strats',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: theme.foreground,
+              Flexible(
+                child: Text(
+                  'Interactive Comms Timeline & Mid-Round Strats',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: theme.foreground,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -240,11 +303,41 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
                   ),
             ],
           ),
+          const SizedBox(height: 8),
+          Wrap(
+            key: const ValueKey('pango-timeline-moment-filters'),
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Timestamps:',
+                  style: TextStyle(fontSize: 11, color: theme.mutedForeground)),
+              _MomentFilterPill(
+                label: 'All moments (${roundMoments.length})',
+                color: theme.foreground,
+                selected: _momentFilter == null,
+                onTap: () => setState(() => _momentFilter = null),
+              ),
+              for (final cat in MomentCategory.values)
+                _MomentFilterPill(
+                  key: ValueKey('pango-timeline-moment-${cat.key}'),
+                  label:
+                      '${cat.label} (${roundMoments.where((m) => m.category == cat).length})',
+                  color: cat.color,
+                  icon: cat.icon,
+                  selected: _momentFilter == cat,
+                  onTap: () => setState(() =>
+                      _momentFilter = _momentFilter == cat ? null : cat),
+                ),
+            ],
+          ),
           const SizedBox(height: 12),
 
           // Visual Multi-Lane Speaker Timeline
           _SpeakerLanesTimeline(
             round: rs,
+            moments: shownMoments,
+            onTapMoment: (m) => widget.onSeek?.call(m.vodMs),
             utterances: filteredUtterances,
             selectedCallId: _selectedCallId,
             onTapUtterance: (u) {
@@ -260,6 +353,14 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
               setState(() => _selectedCallId = c.id);
               widget.onSeek?.call(c.vodMs);
             },
+          ),
+
+          // Round Call Timestamps strip
+          const SizedBox(height: 8),
+          _RoundTimestampStrip(
+            roundNumber: rs.roundNumber,
+            moments: shownMoments,
+            onTap: (m) => widget.onSeek?.call(m.vodMs),
           ),
 
           // Mid-Round Call Structure Inspector
@@ -308,7 +409,7 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
           // Round Flags
           if (rs.flags.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(
+            LayoutBuilder(builder: (context, flagBox) => Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
@@ -324,23 +425,29 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
                         border: Border.all(
                             color: Settings.enemyInk.withValues(alpha: 0.4)),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.warning_amber_rounded,
-                              size: 13, color: Settings.enemyInk),
-                          const SizedBox(width: 4),
-                          Text(
-                            f.detail,
-                            style: TextStyle(
-                                fontSize: 11, color: theme.foreground),
-                          ),
-                        ],
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxWidth: (flagBox.maxWidth - 20).clamp(40.0, double.infinity)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.warning_amber_rounded,
+                                size: 13, color: Settings.enemyInk),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                f.detail,
+                                style: TextStyle(
+                                    fontSize: 11, color: theme.foreground),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
               ],
-            ),
+            )),
           ],
         ],
       ),
@@ -408,6 +515,8 @@ class _SpeakerLanesTimeline extends StatelessWidget {
     required this.selectedCallId,
     required this.onTapUtterance,
     required this.onTapCall,
+    this.moments = const [],
+    this.onTapMoment,
   });
 
   final RoundStructure round;
@@ -415,6 +524,8 @@ class _SpeakerLanesTimeline extends StatelessWidget {
   final String? selectedCallId;
   final ValueChanged<StructuredUtterance> onTapUtterance;
   final ValueChanged<MidRoundCall> onTapCall;
+  final List<CommsMoment> moments;
+  final ValueChanged<CommsMoment>? onTapMoment;
 
   @override
   Widget build(BuildContext context) {
@@ -521,6 +632,91 @@ class _SpeakerLanesTimeline extends StatelessWidget {
                   ),
                 ),
               ],
+            );
+          }),
+          // Moment markers: one row per category with timestamped pins
+          LayoutBuilder(builder: (context, constraints) {
+            final w = constraints.maxWidth - 76;
+            if (w <= 40) return const SizedBox.shrink();
+            final cats = [
+              for (final c in MomentCategory.values)
+                if (moments.any((m) => m.category == c)) c,
+            ];
+            if (cats.isEmpty) return const SizedBox.shrink();
+            double frac(int ms) => ((ms - startMs) / spanMs).clamp(0.0, 1.0);
+            return Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Column(
+                children: [
+                  for (final cat in cats)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 1),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 72,
+                            child: Row(
+                              children: [
+                                Icon(cat.icon, size: 11, color: cat.color),
+                                const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    cat.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 10, color: cat.color),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          SizedBox(
+                            width: w,
+                            height: 14,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  top: 6.5,
+                                  child: Container(
+                                    height: 1,
+                                    color: cat.color.withValues(alpha: 0.18),
+                                  ),
+                                ),
+                                for (final m in moments)
+                                  if (m.category == cat)
+                                    Positioned(
+                                      left: (frac(m.vodMs) * w - 6)
+                                          .clamp(0.0, w - 12),
+                                      top: 1,
+                                      child: Tooltip(
+                                        message:
+                                            '${m.pill} · VOD ${formatVodClock(m.vodMs)}'
+                                            '${m.roundClockMs == null ? '' : ' · clock ${formatRoundClock(m.roundClockMs!)}'}'
+                                            ' — ${m.speaker ?? 'Unknown'}: "${m.quote}"',
+                                        child: GestureDetector(
+                                          key: ValueKey(
+                                              'pango-timeline-pin-${m.id}'),
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: onTapMoment == null
+                                              ? null
+                                              : () => onTapMoment!(m),
+                                          child: _MomentPin(category: cat),
+                                        ),
+                                      ),
+                                    ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             );
           }),
           const SizedBox(height: 6),
@@ -798,6 +994,187 @@ class _StepChip extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 11, color: theme.foreground),
       ),
+    );
+  }
+}
+
+class _MomentPin extends StatelessWidget {
+  const _MomentPin({required this.category});
+
+  final MomentCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = category.color;
+    final diamond = category == MomentCategory.midRound ||
+        category == MomentCategory.macro;
+    final pin = Container(
+      width: 11,
+      height: 11,
+      decoration: BoxDecoration(
+        color: c,
+        shape: diamond ? BoxShape.rectangle : BoxShape.circle,
+        borderRadius: diamond ? BorderRadius.circular(2) : null,
+        border: Border.all(color: Colors.black.withValues(alpha: 0.55), width: 1),
+      ),
+    );
+    if (diamond) {
+      return Transform.rotate(angle: 0.785398, child: pin);
+    }
+    return pin;
+  }
+}
+
+class _MomentFilterPill extends StatelessWidget {
+  const _MomentFilterPill({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    const theme = Settings.tacticalVioletTheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? color.withValues(alpha: 0.22) : theme.secondary,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? color : theme.border,
+            width: selected ? 1.2 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null)
+              Icon(icon, size: 12, color: color)
+            else
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: theme.foreground,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact clickable timestamp chips for the selected round, in time order.
+class _RoundTimestampStrip extends StatelessWidget {
+  const _RoundTimestampStrip({
+    required this.roundNumber,
+    required this.moments,
+    required this.onTap,
+  });
+
+  final int roundNumber;
+  final List<CommsMoment> moments;
+  final ValueChanged<CommsMoment> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const theme = Settings.tacticalVioletTheme;
+    return Column(
+      key: const ValueKey('pango-timeline-timestamp-strip'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Round Call Timestamps — Round $roundNumber (${moments.length})',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: theme.mutedForeground,
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (moments.isEmpty)
+          Text('No timestamps for this filter in Round $roundNumber.',
+              style: TextStyle(fontSize: 11, color: theme.mutedForeground))
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final m in moments)
+                Tooltip(
+                  message:
+                      '${m.speaker ?? 'Unknown'}: "${m.quote}" · VOD ${formatVodClock(m.vodMs)}',
+                  child: InkWell(
+                    key: ValueKey('pango-timeline-chip-${m.id}'),
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => onTap(m),
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: m.category.color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                            color: m.category.color.withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(m.category.icon, size: 11, color: m.category.color),
+                          const SizedBox(width: 4),
+                          Text(
+                            m.roundClockMs == null
+                                ? formatVodClock(m.vodMs)
+                                : formatRoundClock(m.roundClockMs!),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: theme.foreground,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            m.pill,
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: m.category.color),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '@ ${formatVodClock(m.vodMs)}',
+                            style: TextStyle(
+                                fontSize: 10, color: theme.mutedForeground),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }

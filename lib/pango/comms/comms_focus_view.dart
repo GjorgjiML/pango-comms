@@ -18,7 +18,12 @@ class CommsFocusView extends StatefulWidget {
     required this.rating,
     required this.colorFor,
     this.onSeek,
+    this.showLines = true,
   });
+
+  /// When false only the score, the count cards and the per-round chart are
+  /// shown; the round-by-round tagged lines live in [CommsRoundCallsView].
+  final bool showLines;
 
   final String mapName;
   final List<TranscriptSegment> segments;
@@ -109,6 +114,7 @@ class _CommsFocusViewState extends State<CommsFocusView> {
             count: _roundCount,
             onSeek: widget.onSeek,
           ),
+          if (widget.showLines) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 4,
@@ -141,6 +147,7 @@ class _CommsFocusViewState extends State<CommsFocusView> {
                 onSeek: widget.onSeek,
               ),
         ],
+          ],
       ],
     );
   }
@@ -508,4 +515,214 @@ Color _kindColor(FocusKind kind) {
     FocusKind.play => theme.primary,
     FocusKind.agent => theme.foreground,
   };
+}
+
+/// Round Calls tab: the round-by-round tagged call breakdown (round header,
+/// round call score, speaker · time, quote and tag badges), with a kind
+/// filter and a round jump strip on top. Rendered lazily with
+/// [ListView.builder] so long matches scroll smoothly.
+class CommsRoundCallsView extends StatefulWidget {
+  const CommsRoundCallsView({
+    super.key,
+    required this.mapName,
+    required this.segments,
+    required this.rounds,
+    required this.rating,
+    required this.colorFor,
+    required this.controller,
+    this.onSeek,
+  });
+
+  final String mapName;
+  final List<TranscriptSegment> segments;
+  final List<AnalysisRound> rounds;
+  final CallRating rating;
+  final Color? Function(int score) colorFor;
+  final ScrollController controller;
+  final ValueChanged<int>? onSeek;
+
+  @override
+  State<CommsRoundCallsView> createState() => _CommsRoundCallsViewState();
+}
+
+class _CommsRoundCallsViewState extends State<CommsRoundCallsView> {
+  FocusKind? _filter;
+
+  /// Round index to show, or null for every round. -1 means lines between rounds.
+  int? _round;
+  CommsFocus _focus = const CommsFocus([]);
+  var _seen = -1;
+  var _tail = '';
+  var _map = '';
+
+  void _ensure() {
+    final segments = widget.segments;
+    final tail = segments.isEmpty ? '' : '${segments.last.id}|${segments.last.text}';
+    if (_seen == segments.length && _tail == tail && _map == widget.mapName) return;
+    _seen = segments.length;
+    _tail = tail;
+    _map = widget.mapName;
+    _focus = CommsFocus(countFocus(
+      [for (final segment in segments) FocusLineIn.fromSegment(segment)],
+      FocusLexicon.forMap(widget.mapName),
+    ));
+  }
+
+  void _toTop() {
+    if (widget.controller.hasClients) widget.controller.jumpTo(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _ensure();
+    const theme = Settings.tacticalVioletTheme;
+    final muted = TextStyle(fontSize: 12, color: theme.mutedForeground);
+    final lines = [
+      for (final line in _focus.lines())
+        if (_filter == null || line.any((hit) => hit.kind == _filter))
+          if (_round == null || (line.first.round ?? -1) == _round) line,
+    ];
+    final roundsWithLines = <int>{
+      for (final line in _focus.lines()) line.first.round ?? -1,
+    };
+
+    Widget chip({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+      Color? color,
+      Key? key,
+    }) {
+      final ink = selected ? (color ?? theme.foreground) : theme.mutedForeground;
+      return InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: selected ? ink.withValues(alpha: 0.16) : theme.secondary.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: selected ? ink.withValues(alpha: 0.7) : theme.border),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: ink)),
+        ),
+      );
+    }
+
+    return Column(
+      key: const ValueKey('pango-round-calls'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  _Filter(
+                    label: PangoStrings.allCalls,
+                    selected: _filter == null,
+                    onTap: () => setState(() {
+                      _filter = null;
+                      _toTop();
+                    }),
+                  ),
+                  for (final kind in FocusKind.values)
+                    _Filter(
+                      label: _kindLabel(kind),
+                      selected: _filter == kind,
+                      color: _kindColor(kind),
+                      onTap: () => setState(() {
+                        _filter = _filter == kind ? null : kind;
+                        _toTop();
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                key: const ValueKey('pango-round-calls-rounds'),
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  chip(
+                    key: const ValueKey('pango-round-calls-all'),
+                    label: 'All rounds',
+                    selected: _round == null,
+                    onTap: () => setState(() {
+                      _round = null;
+                      _toTop();
+                    }),
+                  ),
+                  for (final round in widget.rounds)
+                    if (roundsWithLines.contains(round.index))
+                      chip(
+                        key: ValueKey('pango-round-calls-r${round.index}'),
+                        label: 'R${round.number}',
+                        selected: _round == round.index,
+                        color: Settings.accentInk,
+                        onTap: () => setState(() {
+                          _round = _round == round.index ? null : round.index;
+                          _toTop();
+                        }),
+                      ),
+                  if (roundsWithLines.contains(-1))
+                    chip(
+                      label: PangoStrings.betweenRounds,
+                      selected: _round == -1,
+                      onTap: () => setState(() {
+                        _round = _round == -1 ? null : -1;
+                        _toTop();
+                      }),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: theme.border),
+        Expanded(
+          child: lines.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  child: Text(
+                    _focus.hits.isEmpty
+                        ? PangoStrings.focusEmpty
+                        : PangoStrings.focusFilterEmpty,
+                    style: muted.copyWith(fontSize: 13),
+                  ),
+                )
+              : Scrollbar(
+                  controller: widget.controller,
+                  thumbVisibility: true,
+                  child: ListView.builder(
+                    key: const ValueKey('pango-round-calls-list'),
+                    controller: widget.controller,
+                    primary: false,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    itemCount: lines.length,
+                    itemBuilder: (context, i) => _CallLine(
+                      hits: lines[i],
+                      rounds: widget.rounds,
+                      rating: widget.rating,
+                      colorFor: widget.colorFor,
+                      showRound: i == 0 ||
+                          lines[i].first.round != lines[i - 1].first.round,
+                      onSeek: widget.onSeek,
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
 }

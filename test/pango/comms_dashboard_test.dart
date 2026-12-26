@@ -121,27 +121,131 @@ void main() {
       '1',
     );
 
-    final dashboardScroll = find.descendant(
-      of: find.byType(CommsDashboard),
-      matching: find.byType(Scrollable),
-    );
-    Future<void> show(Finder finder) => tester.scrollUntilVisible(
+    Future<void> openTab(String key) async {
+      await tester.tap(find.byKey(ValueKey('pango-comms-tab-$key')));
+      await tester.pumpAndSettle();
+    }
+
+    Finder scrollOf(String key) => find.descendant(
+          of: find.byKey(ValueKey('pango-comms-scroll-$key')),
+          matching: find.byType(Scrollable),
+        );
+    Future<void> show(String tab, Finder finder) => tester.scrollUntilVisible(
           finder,
           250,
-          scrollable: dashboardScroll,
+          scrollable: scrollOf(tab),
         );
 
-    await show(find.text(PangoStrings.coach));
-    expect(find.text(PangoStrings.coach), findsOneWidget);
-    await show(find.textContaining('Vague call').first);
-    expect(find.textContaining('Vague call'), findsWidgets);
-    await show(find.text('Speaker 1 · 2.9s · 2 lines · 0 issues'));
-    expect(find.text('Speaker 1 · 2.9s · 2 lines · 0 issues'), findsOneWidget);
+    // Default tab: Dashboard.
+    expect(find.text('Team Calling Scorecard'), findsOneWidget);
+    expect(find.text('Focus & Call Timestamps'), findsOneWidget);
 
+    await show('dashboard', find.text(PangoStrings.round(1)));
     final round1 = find.descendant(of: find.byType(CommsDashboard), matching: find.text(PangoStrings.round(1)));
-    await show(round1);
-    await tester.tap(round1);
+    await tester.tap(round1.first);
     await tester.pump();
     expect(find.text("they're there"), findsOneWidget);
+
+    await openTab('speakers');
+    await show('speakers', find.text(PangoStrings.coach));
+    expect(find.text(PangoStrings.coach), findsOneWidget);
+    await show('speakers', find.textContaining('Vague call').first);
+    expect(find.textContaining('Vague call'), findsWidgets);
+    await show('speakers', find.text('Speaker 1 · 2.9s · 2 lines · 0 issues'));
+    expect(find.text('Speaker 1 · 2.9s · 2 lines · 0 issues'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+
+  Future<void> pumpReview(WidgetTester tester, {Size size = const Size(1400, 800)}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final session = MatchReviewSession.fromAnalysis('C:/v/scrim.mp4', v2());
+    await tester.pumpWidget(ProviderScope(
+      child: ShadApp(
+        themeMode: ThemeMode.dark,
+        darkTheme: ShadThemeData(
+          brightness: Brightness.dark,
+          colorScheme: Settings.tacticalVioletTheme,
+        ),
+        home: MatchReviewScreen(session: session, playerFactory: FakeVodPlayer.new),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pango-show-comms')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('comms tabs switch cleanly with no overflow at desktop sizes',
+      (tester) async {
+    for (final size in const [Size(1280, 720), Size(1920, 1080), Size(1024, 600)]) {
+      await pumpReview(tester, size: size);
+      for (final tab in ['dashboard', 'timeline', 'rounds', 'speakers']) {
+        expect(find.byKey(ValueKey('pango-comms-tab-$tab')), findsOneWidget);
+      }
+      // Dashboard is the default tab and keeps the focus counts.
+      expect(find.text('Team Calling Scorecard'), findsOneWidget);
+      expect(find.text('Focus & Call Timestamps'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pango-focus-position')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pango-focus-play')), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'dashboard at $size');
+
+      await tester.tap(find.byKey(const ValueKey('pango-comms-tab-timeline')));
+      await tester.pumpAndSettle();
+      expect(find.text('Interactive Comms Timeline & Mid-Round Strats'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'timeline at $size');
+
+      await tester.tap(find.byKey(const ValueKey('pango-comms-tab-rounds')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pango-round-calls')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pango-round-calls-rounds')), findsOneWidget);
+      expect(find.text(PangoStrings.round(1)), findsWidgets);
+      expect(tester.takeException(), isNull, reason: 'rounds at $size');
+
+      await tester.tap(find.byKey(const ValueKey('pango-comms-tab-speakers')));
+      await tester.pumpAndSettle();
+      expect(find.text('IGL & Speaker Balance'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'speakers at $size');
+
+      // The tab bar stays pinned while a tab is scrolled.
+      final barTop = tester.getTopLeft(find.byKey(const ValueKey('pango-comms-tabs'))).dy;
+      await tester.drag(
+          find.byKey(const ValueKey('pango-comms-scroll-speakers')), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byKey(const ValueKey('pango-comms-tabs'))).dy, barTop);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('round calls tab lists tagged lines per round and scrolls',
+      (tester) async {
+    await pumpReview(tester, size: const Size(1280, 720));
+    await tester.tap(find.byKey(const ValueKey('pango-comms-tab-rounds')));
+    await tester.pumpAndSettle();
+    final list = find.byKey(const ValueKey('pango-round-calls-list'));
+    expect(list, findsOneWidget);
+    expect(find.text("they're there"), findsWidgets);
+
+    // Jump to round 1 only.
+    await tester.tap(find.byKey(const ValueKey('pango-round-calls-r0')));
+    await tester.pumpAndSettle();
+    expect(find.text(PangoStrings.round(1)), findsWidgets);
+    expect(find.text(PangoStrings.round(2)), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('pango-round-calls-all')));
+    await tester.pumpAndSettle();
+
+    // Scroll down to the end and back without errors.
+    await tester.drag(list, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.drag(list, const Offset(0, 4000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("they're there").first);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
 }
