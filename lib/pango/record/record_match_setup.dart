@@ -80,7 +80,15 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
     _language = speechLanguageByCode(settings.spokenLanguage);
   }
 
-  Future<void> _savePrefs() async {
+  Future<void> _saveChain = Future<void>.value();
+
+  Future<void> _savePrefs() {
+    final next = _saveChain.then((_) => _writePrefs());
+    _saveChain = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _writePrefs() async {
     final current = PangoSettings.load(root: widget.settingsRoot);
     await current
         .copyWith(
