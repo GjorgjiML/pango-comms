@@ -13,8 +13,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-DEFAULTS: dict[str, Any] = {"storageDir": None, "autoDownload": False, "llmFamily": "qwen"}
+DEFAULTS: dict[str, Any] = {"storageDir": None, "autoDownload": False, "llmFamily": "qwen", "liveCaptionsEngine": "auto"}
 LLM_FAMILIES = ("qwen", "llama")
+LIVE_ENGINES = ("auto", "gpu", "cpu")
 
 
 def local_root() -> Path:
@@ -42,6 +43,8 @@ def load() -> dict[str, Any]:
     merged = {**DEFAULTS, **_raw()}
     if merged["llmFamily"] not in LLM_FAMILIES:
         merged["llmFamily"] = DEFAULTS["llmFamily"]
+    if merged["liveCaptionsEngine"] not in LIVE_ENGINES:
+        merged["liveCaptionsEngine"] = DEFAULTS["liveCaptionsEngine"]
     return merged
 
 

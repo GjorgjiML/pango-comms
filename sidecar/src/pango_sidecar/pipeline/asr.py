@@ -86,6 +86,10 @@ MODELS = {
             ModelFile("tokenizer.json", 2710337), ModelFile("vocabulary.json", 1068114),
             ModelFile("model.bin", 1617884929, "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da"),
         )),
+    "medium": ModelSpec("medium", "Systran/faster-whisper-medium", "08e178d48790749d25932bbc082711ddcfdfbc4f", (
+        ModelFile("config.json", 2257), ModelFile("tokenizer.json", 2203239), ModelFile("vocabulary.txt", 459861),
+        ModelFile("model.bin", 1527906378, "9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae"),
+    )),
     "small": ModelSpec("small", "Systran/faster-whisper-small", "536b0662742c02347bc0e980a01041f333bce120", (
         ModelFile("config.json", 2370), ModelFile("tokenizer.json", 2203239), ModelFile("vocabulary.txt", 459861),
         ModelFile("model.bin", 483546902, "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"),
@@ -106,6 +110,7 @@ class Preset:
 PRESETS = {
     "accurate": Preset("large-v3", "cuda", "float16"),
     "fast": Preset("large-v3-turbo", "cuda", "float16"),
+    "live_gpu": Preset("medium", "cuda", "float16", beam_size=2),
     "cpu": Preset("small", "cpu", "int8"),
 }
 

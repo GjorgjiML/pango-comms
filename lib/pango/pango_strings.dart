@@ -26,6 +26,10 @@ abstract final class PangoStrings {
   static const showLiveCaptions = 'Show live captions';
   static const showLiveCaptionsHint =
       'Turn off to hide the caption overlay while recording. The recording strip stays.';
+  static const liveCaptionsEngine = 'Live captions engine';
+  static const liveEngineAuto = 'Auto (GPU when available)';
+  static const liveEngineGpu = 'GPU';
+  static const liveEngineCpu = 'CPU (fast)';
   static const captureSource = 'Video source';
   static const valorantWindowFound = 'VALORANT window';
   static const valorantWindowMissing =

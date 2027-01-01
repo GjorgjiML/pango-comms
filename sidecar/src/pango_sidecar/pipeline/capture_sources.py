@@ -26,9 +26,12 @@ VALORANT_TITLES = ("VALORANT",)
 
 def list_sources() -> dict[str, Any]:
     """What `list_capture_sources` returns."""
+    from . import live_asr
+
+    live_status = live_asr.live_engine_status()
     if os.name != "nt":
         return {"playbackDevices": [], "discord": [], "valorant": [], "valorantWindow": None,
-                "defaultPlayback": None}
+                "defaultPlayback": None, "liveAsr": live_status}
     devices = playback_devices()
     default = next((d["id"] for d in devices if d["default"]), None)
     return {
@@ -37,6 +40,7 @@ def list_sources() -> dict[str, Any]:
         "valorant": processes_named(VALORANT_EXES),
         "valorantWindow": valorant_window(),
         "defaultPlayback": default,
+        "liveAsr": live_status,
     }
 
 

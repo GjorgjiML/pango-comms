@@ -182,15 +182,29 @@ def _run_session(params: dict[str, Any], ctx: Context, sources: dict[str, Any],
     comms_writer = _AudioWriter(comms_wav, capture=comms)
 
     live = None
+    live_meta: dict[str, Any] | None = None
     captions_q: list[dict[str, Any]] = []
     if params.get("liveCaptions", True):
-        model, warn = live_asr.load_live_model(bool(params.get("allowDownload")))
+        engine = live_asr.normalize_engine(params.get("liveAsrEngine"))
+        model, warn, live_meta = live_asr.load_live_model_detailed(
+            bool(params.get("allowDownload")), engine=engine, ctx=ctx,
+        )
         if warn:
             warnings.append(warn)
         # Missing translate keeps the current behaviour: non-English speech becomes English.
         translate = translate_requested(params)
+        on_gpu = bool(live_meta and live_meta.get("device") == "cuda")
+        beam_size = live_asr.GPU_BEAM_SIZE if on_gpu else live_asr.CPU_BEAM_SIZE
+        win_s = live_asr.GPU_WINDOW_S if on_gpu else live_asr.WINDOW_S
+        hop_s = live_asr.GPU_HOP_S if on_gpu else live_asr.HOP_S
         translator = live_asr.LiveTranslator(
-            live_asr.whisper_captions(model, language, translate=translate) if model else None)
+            live_asr.whisper_captions(
+                model, language, translate=translate,
+                map_name=params.get("map"), beam_size=beam_size, use_vocab=True,
+            ) if model else None,
+            window_s=win_s,
+            hop_s=hop_s,
+        )
         live = translator
 
     try:
@@ -268,6 +282,7 @@ def _run_session(params: dict[str, Any], ctx: Context, sources: dict[str, Any],
         "name": out_path.stem,
         "warnings": warnings,
         "captions": len(captions_q),
+        "liveAsr": live_meta,
     }
 
 

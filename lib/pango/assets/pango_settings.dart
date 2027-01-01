@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 const llmFamilies = ['qwen', 'llama'];
+const liveCaptionsEngines = ['auto', 'gpu', 'cpu'];
 
 class PangoSettings {
   const PangoSettings({
@@ -21,6 +22,7 @@ class PangoSettings {
     this.translateToEnglish = true,
     this.showLiveCaptions = true,
     this.spokenLanguage = 'fi',
+    this.liveCaptionsEngine = 'auto',
   });
 
   factory PangoSettings.fromJson(Map<String, dynamic> json) => PangoSettings(
@@ -35,6 +37,10 @@ class PangoSettings {
         spokenLanguage: json['spokenLanguage'] is String
             ? json['spokenLanguage'] as String
             : 'fi',
+        liveCaptionsEngine:
+            liveCaptionsEngines.contains(json['liveCaptionsEngine'])
+                ? json['liveCaptionsEngine'] as String
+                : 'auto',
       );
 
   /// Where models and tools go; null means the local folder.
@@ -55,6 +61,9 @@ class PangoSettings {
   /// Last spoken language chosen for a recording.
   final String spokenLanguage;
 
+  /// Live captions inference engine: 'auto', 'gpu' or 'cpu'.
+  final String liveCaptionsEngine;
+
   Map<String, dynamic> toJson() => {
         'storageDir': storageDir,
         'autoDownload': autoDownload,
@@ -63,6 +72,7 @@ class PangoSettings {
         'translateToEnglish': translateToEnglish,
         'showLiveCaptions': showLiveCaptions,
         'spokenLanguage': spokenLanguage,
+        'liveCaptionsEngine': liveCaptionsEngine,
       };
 
   PangoSettings copyWith({
@@ -73,6 +83,7 @@ class PangoSettings {
     bool? translateToEnglish,
     bool? showLiveCaptions,
     String? spokenLanguage,
+    String? liveCaptionsEngine,
   }) =>
       PangoSettings(
         storageDir: storageDir ?? this.storageDir,
@@ -82,6 +93,7 @@ class PangoSettings {
         translateToEnglish: translateToEnglish ?? this.translateToEnglish,
         showLiveCaptions: showLiveCaptions ?? this.showLiveCaptions,
         spokenLanguage: spokenLanguage ?? this.spokenLanguage,
+        liveCaptionsEngine: liveCaptionsEngine ?? this.liveCaptionsEngine,
       );
 
   /// %LOCALAPPDATA%\IcarusPango, where analyses, voices and the token live.

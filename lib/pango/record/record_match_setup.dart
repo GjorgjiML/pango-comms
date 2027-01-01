@@ -51,6 +51,7 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
   SpeechLanguage _language = speechLanguageByCode('fi');
   bool _translateToEnglish = true;
   bool _showLiveCaptions = true;
+  String _liveCaptionsEngine = 'auto';
   final _name = TextEditingController();
   Map<String, dynamic>? _sources;
   String? _error;
@@ -82,6 +83,7 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
     _translateToEnglish = settings.translateToEnglish;
     _showLiveCaptions = settings.showLiveCaptions;
     _language = speechLanguageByCode(settings.spokenLanguage);
+    _liveCaptionsEngine = settings.liveCaptionsEngine;
   }
 
   Future<void> _saveChain = Future<void>.value();
@@ -99,6 +101,7 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
           translateToEnglish: _translateToEnglish,
           showLiveCaptions: _showLiveCaptions,
           spokenLanguage: _language.code,
+          liveCaptionsEngine: _liveCaptionsEngine,
         )
         .save(root: widget.settingsRoot);
   }
@@ -160,6 +163,7 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
       if (_deviceId != null) 'gameDeviceId': _deviceId,
       if (discord.isNotEmpty) 'commsPid': (discord.first as Map)['pid'],
       'liveCaptions': _showLiveCaptions,
+      'liveAsrEngine': _liveCaptionsEngine,
       'allowDownload': true,
       'language': _language.code,
       'translate': shouldTranslateToEnglish(
@@ -269,6 +273,43 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
       context,
       MatchReviewScreen.route(session),
     );
+  }
+
+  String _liveEngineLabel(String value) {
+    switch (value) {
+      case 'gpu':
+        return PangoStrings.liveEngineGpu;
+      case 'cpu':
+        return PangoStrings.liveEngineCpu;
+      default:
+        return PangoStrings.liveEngineAuto;
+    }
+  }
+
+  String _liveEngineStatusNote() {
+    final info = _sources?['liveAsr'];
+    if (_liveCaptionsEngine == 'cpu') {
+      return 'Uses processor (Whisper small).';
+    }
+    if (info is! Map) {
+      return _liveCaptionsEngine == 'gpu'
+          ? 'Uses GPU (Whisper medium) when recording starts.'
+          : 'Uses GPU (Whisper medium) when available, else CPU (Whisper small).';
+    }
+    final gpuAvailable = info['gpuAvailable'] == true;
+    final gpuName = info['gpuName'] as String?;
+    final activeModel = (info['activeModel'] as String?) ?? 'medium';
+    final computeType = info['computeType'] as String?;
+    final fallbackReason = info['fallbackReason'] as String?;
+    if (gpuAvailable) {
+      final card = gpuName ?? 'GPU';
+      final quant = computeType != null ? ' ($computeType)' : '';
+      return 'Ready on $card · Whisper $activeModel$quant.';
+    }
+    if (_liveCaptionsEngine == 'gpu') {
+      return fallbackReason ?? 'No compatible GPU detected. Switch to Auto or CPU.';
+    }
+    return fallbackReason ?? 'No compatible GPU detected; falling back to CPU (Whisper small).';
   }
 
   String _captureSourceLabel() {
@@ -407,6 +448,41 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
                     const SizedBox(height: 6),
                     Text(PangoStrings.showLiveCaptionsHint,
                         style: TextStyle(color: theme.mutedForeground)),
+                    const SizedBox(height: 16),
+                    const Text(PangoStrings.liveCaptionsEngine),
+                    const SizedBox(height: 8),
+                    ShadSelect<String>(
+                      key: const ValueKey('pango-record-live-engine'),
+                      initialValue: _liveCaptionsEngine,
+                      minWidth: 472,
+                      options: const [
+                        ShadOption(
+                            value: 'auto',
+                            child: Text(PangoStrings.liveEngineAuto)),
+                        ShadOption(
+                            value: 'gpu',
+                            child: Text(PangoStrings.liveEngineGpu)),
+                        ShadOption(
+                            value: 'cpu',
+                            child: Text(PangoStrings.liveEngineCpu)),
+                      ],
+                      selectedOptionBuilder: (context, value) =>
+                          Text(_liveEngineLabel(value)),
+                      onChanged: _recording
+                          ? null
+                          : (value) {
+                              if (value != null) {
+                                setState(() => _liveCaptionsEngine = value);
+                                unawaited(_savePrefs());
+                              }
+                            },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _liveEngineStatusNote(),
+                      key: const ValueKey('pango-record-live-engine-note'),
+                      style: TextStyle(color: theme.mutedForeground),
+                    ),
                     const SizedBox(height: 16),
                     const Text(PangoStrings.map),
                     const SizedBox(height: 8),

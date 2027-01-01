@@ -93,6 +93,8 @@ void main() {
     expect(find.text('Finnish'), findsOneWidget);
     expect(find.byKey(const ValueKey('pango-record-capture-source')), findsOneWidget);
     expect(find.textContaining('VALORANT-Win64-Shipping.exe'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pango-record-live-engine')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pango-record-live-engine-note')), findsOneWidget);
   });
 
   test('analyze request for a recording asks for the chosen language', () {
@@ -212,4 +214,18 @@ void main() {
     expect(saved.showLiveCaptions, isFalse);
   });
 
+
+  test('live captions engine defaults to auto and persists in settings', () async {
+    final dir = Directory.systemTemp.createTempSync('pango-live-engine-settings');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    expect(PangoSettings.load(root: dir.path).liveCaptionsEngine, 'auto');
+    await PangoSettings.load(root: dir.path)
+        .copyWith(liveCaptionsEngine: 'gpu')
+        .save(root: dir.path);
+    expect(PangoSettings.load(root: dir.path).liveCaptionsEngine, 'gpu');
+    await PangoSettings.load(root: dir.path)
+        .copyWith(liveCaptionsEngine: 'cpu')
+        .save(root: dir.path);
+    expect(PangoSettings.load(root: dir.path).liveCaptionsEngine, 'cpu');
+  });
 }
