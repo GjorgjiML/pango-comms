@@ -78,9 +78,19 @@ def test_transcribe_streams_rounds_and_keeps_segments_by_midpoint():
     assert [s["id"] for s in out] == ["r0s0", "r1s0"]
     _, kw = model.calls[0]
     assert kw["language"] == "en" and kw["vad_filter"] and kw["word_timestamps"]
+    assert kw.get("task", "transcribe") == "transcribe"
     assert kw["condition_on_previous_text"] is False
     assert kw["initial_prompt"] == "prompt" and kw["hotwords"] == "hot"
     assert model.calls[0][0] == (69_000 - 6_000) * asr.SAMPLE_RATE // 1000
+
+
+def test_transcribe_can_translate_finnish():
+    samples = np.zeros(asr.SAMPLE_RATE * 20, dtype=np.float32)
+    model = FakeModel([[seg("kaksi B", 1.0, 2.0)]])
+    asr.transcribe(model, asr.PRESETS["cpu"], samples, asr.windows_for(ROUNDS[:1], 20_000), "", "",
+                   language="fi", task="translate")
+    _, kw = model.calls[0]
+    assert kw["language"] == "fi" and kw["task"] == "translate"
 
 
 def test_stock_phrases_and_repeats_are_dropped():

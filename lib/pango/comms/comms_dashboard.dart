@@ -440,9 +440,9 @@ class _CommsDashboardState extends ConsumerState<CommsDashboard> {
           onSelect: (i) => setState(() => _tab = i),
           badges: [
             null,
-            structure == null ? null : structure.midRoundStats.roundsWithCall,
+            structure?.midRoundStats.roundsWithCall,
             hasSegments ? roundCount : null,
-            structure == null ? null : structure.speakerBreakdown.length,
+            structure?.speakerBreakdown.length,
           ],
         ),
         Expanded(

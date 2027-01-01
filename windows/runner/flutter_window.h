@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "caption_overlay.h"
 #include "win32_window.h"
 
 class FlutterWindow : public Win32Window {
@@ -23,12 +24,19 @@ class FlutterWindow : public Win32Window {
 
  private:
   flutter::EncodableMap CheckWindowsStoreUpdate() const;
+  void HandleOverlayCall(
+      const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+  void EmitOverlayAction(const std::string& action);
 
   flutter::DartProject project_;
 
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       update_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      overlay_channel_;
+  CaptionOverlay overlay_;
 };
 
 #endif

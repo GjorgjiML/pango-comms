@@ -307,6 +307,27 @@ def _storage_move(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
     return _assets().status()
 
 
+@method("list_capture_sources")
+def _list_capture_sources(_params: dict[str, Any], _ctx: Context) -> dict[str, Any]:
+    from .pipeline import record
+
+    return record.list_capture_sources()
+
+
+@method("record_start")
+def _record_start(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
+    from .pipeline import record
+
+    return record.record_start(params, ctx)
+
+
+@method("record_stop", inline=True)
+def _record_stop(_params: dict[str, Any], _ctx: Context) -> dict[str, Any]:
+    from .pipeline import record
+
+    return {"stopped": record.request_stop()}
+
+
 def serve(inp: TextIO, out: TextIO) -> int:
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     server = Server(out)

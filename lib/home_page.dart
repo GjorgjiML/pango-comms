@@ -5,6 +5,7 @@ import 'package:pango/const/settings.dart';
 import 'package:pango/pango/assets/assets_controller.dart';
 import 'package:pango/pango/assets/downloads_pill.dart';
 import 'package:pango/pango/match_review/review_match_button.dart';
+import 'package:pango/pango/record/record_match_button.dart';
 import 'package:pango/pango/match_review/vod_library_view.dart';
 import 'package:pango/pango/update/update_banner.dart';
 import 'package:pango/pango/update/update_controller.dart';
@@ -42,6 +43,8 @@ class _PangoHomeState extends ConsumerState<PangoHome> {
                 Expanded(
                   child: WindowDragArea(child: SizedBox.expand()),
                 ),
+                RecordMatchButton(height: 32),
+                SizedBox(width: 8),
                 ReviewMatchButton(height: 32),
                 SizedBox(width: 8),
                 DownloadsPill(height: 32),

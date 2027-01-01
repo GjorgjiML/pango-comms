@@ -58,6 +58,8 @@ class AnalyzeRequest {
     this.startingSide,
     this.asrPreset = 'accurate',
     this.allowDownload = false,
+    this.language = 'en',
+    this.translate = false,
   });
 
   final String vodPath;
@@ -66,13 +68,20 @@ class AnalyzeRequest {
   final RoundSide? startingSide;
   final String asrPreset;
   final bool allowDownload;
+  final String language;
+  final bool translate;
 
   Map<String, dynamic> toParams() => {
         'vodPath': vodPath,
         'map': map,
         if (audioTrack != null) 'audioTrack': audioTrack,
         if (startingSide != null) 'startingSide': startingSide!.name,
-        'options': {'asrPreset': asrPreset, 'allowDownload': allowDownload},
+        'options': {
+          'asrPreset': asrPreset,
+          'allowDownload': allowDownload,
+          if (language != 'en') 'language': language,
+          if (translate) 'translate': true,
+        },
       };
 }
 
@@ -221,6 +230,9 @@ class MatchReviewSession extends ChangeNotifier {
         case SidecarFailure():
           failure = event;
           running = false;
+        case SidecarCaption():
+        case SidecarHealth():
+          break;
       }
       _notify();
     }
@@ -259,7 +271,7 @@ class MatchReviewSession extends ChangeNotifier {
         case SidecarFailure():
           failure = event;
           running = false;
-        case SidecarRound() || SidecarSegments():
+        case SidecarRound() || SidecarSegments() || SidecarCaption() || SidecarHealth():
           break;
       }
       _notify();

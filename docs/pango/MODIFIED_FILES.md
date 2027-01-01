@@ -8,6 +8,8 @@ Pango is now a standalone Windows app. The Icarus editor, library, replay viewer
 |---|---|
 | `pubspec.yaml`, `pubspec.lock` | Package name `pango`. Dependencies are the ones the comms app imports. |
 | `windows/CMakeLists.txt` | Binary name `pango`. The replay and height modules are no longer built. |
+| `windows/runner/CMakeLists.txt` | Builds `caption_overlay.cpp` and links `gdi32`. |
+| `windows/runner/flutter_window.cpp`, `windows/runner/flutter_window.h` | Caption overlay channel, stop and hide-caption hotkeys. |
 | `windows/runner/main.cpp`, `windows/runner/Runner.rc` | Window and product name Pango Comms. App-link handling removed. |
 | `windows/runner/resources/app_icon.ico` | Replaced the Icarus icon with the Pango Comms headset mark. |
 | `LICENSE`, `NOTICE` | Kept. |

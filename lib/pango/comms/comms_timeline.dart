@@ -250,7 +250,7 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
                             Container(
                               width: 6,
                               height: 6,
-                              decoration: BoxDecoration(
+                              decoration: const BoxDecoration(
                                 color: Settings.enemyInk,
                                 shape: BoxShape.circle,
                               ),
@@ -431,7 +431,7 @@ class _CommsTimelinePanelState extends State<CommsTimelinePanel> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.warning_amber_rounded,
+                            const Icon(Icons.warning_amber_rounded,
                                 size: 13, color: Settings.enemyInk),
                             const SizedBox(width: 4),
                             Flexible(
@@ -537,9 +537,9 @@ class _SpeakerLanesTimeline extends StatelessWidget {
     final earlyEndFrac =
         ((round.barrierMs + 22000 - startMs) / spanMs).clamp(barrierFrac, 1.0);
 
-    final lanes = <String>[
+    final lanes = {
       for (final u in round.utterances) u.speaker ?? 'Unknown',
-    ].toSet().toList();
+    }.toList();
     if (lanes.isEmpty) lanes.add('Team');
 
     return Container(

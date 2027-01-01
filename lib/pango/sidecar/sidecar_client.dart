@@ -44,6 +44,38 @@ class SidecarComms extends SidecarEvent {
   final CommsRound round;
 }
 
+class SidecarCaption extends SidecarEvent {
+  const SidecarCaption({
+    required this.text,
+    required this.rawText,
+    required this.confidence,
+    required this.source,
+    required this.startMs,
+    required this.endMs,
+  });
+
+  final String text;
+  final String rawText;
+  final double confidence;
+  final String source;
+  final int startMs;
+  final int endMs;
+}
+
+class SidecarHealth extends SidecarEvent {
+  const SidecarHealth({
+    required this.fps,
+    required this.gameSilent,
+    required this.commsMissing,
+    required this.elapsedMs,
+  });
+
+  final double fps;
+  final bool gameSilent;
+  final bool commsMissing;
+  final int elapsedMs;
+}
+
 class SidecarResult extends SidecarEvent {
   const SidecarResult(this.result);
 
@@ -349,6 +381,20 @@ class SidecarClient {
           ]),
         'comms' => SidecarComms(CommsRound.fromJson(
             (json['round'] as Map).cast<String, dynamic>())),
+        'caption' => SidecarCaption(
+            text: '${json['text'] ?? ''}',
+            rawText: '${json['rawText'] ?? json['text'] ?? ''}',
+            confidence: (json['confidence'] as num?)?.toDouble() ?? 0,
+            source: '${json['source'] ?? 'asr'}',
+            startMs: (json['startMs'] as num?)?.toInt() ?? 0,
+            endMs: (json['endMs'] as num?)?.toInt() ?? 0,
+          ),
+        'health' => SidecarHealth(
+            fps: (json['fps'] as num?)?.toDouble() ?? 0,
+            gameSilent: json['gameSilent'] == true,
+            commsMissing: json['commsMissing'] == true,
+            elapsedMs: (json['elapsedMs'] as num?)?.toInt() ?? 0,
+          ),
         _ => null,
       };
     } catch (e) {

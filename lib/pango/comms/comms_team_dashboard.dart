@@ -589,7 +589,7 @@ class PhaseBreakdownAndFixesPanel extends StatelessWidget {
                       ),
                       child: Text(
                         '${f.count}x',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: Settings.enemyInk,

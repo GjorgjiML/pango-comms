@@ -3,7 +3,7 @@
 
 params: {vodPath, map, audioTrack?, startingSide?: "attack"|"defense", agents?: [..],
          options?: {asrPreset: "accurate"|"fast"|"cpu", stages: ["rounds", "asr", "comms"],
-                    allowDownload: bool},
+                    allowDownload: bool, language?: "en"|"fi", translate?: bool},
          cacheDir?: <analyses root override>}
 
 Events: progress (per stage), {"event": "round", "round": {...}} once rounds are known,
@@ -199,6 +199,8 @@ def _transcribe(
                 "prompt": prompt,
                 "hotwords": hotwords,
                 "windows": [w.__dict__ for w in windows],
+                "language": options.get("language") or "en",
+                "translate": bool(options.get("translate")),
             }
         )
 
@@ -234,7 +236,20 @@ def _transcribe(
             ctx.emit("segments", round=round_index, segments=asr.apply_corrections(segs, corrector))
 
         todo = [w for w in windows if str(w.round) not in done]
-        asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx, on_round)
+        language = options.get("language") or "en"
+        translate = bool(options.get("translate")) and language != "en"
+        if not translate:
+            asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx, on_round,
+                           language=language, task="transcribe")
+            return done
+        finnish: dict[int, list[dict]] = {}
+        english: dict[int, list[dict]] = {}
+        asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx,
+                       lambda r, s: finnish.__setitem__(r, s), language=language, task="transcribe")
+        asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx,
+                       lambda r, s: english.__setitem__(r, s), language=language, task="translate")
+        for w in todo:
+            on_round(w.round, _with_english(finnish.get(w.round, []), english.get(w.round, [])))
         return done
 
     model, used, warnings = asr.load_model(
@@ -260,6 +275,19 @@ def _transcribe(
     return segs, used.model, warnings
 
 
+def _with_english(finnish: list[dict], english: list[dict]) -> list[dict]:
+    """Keep the Finnish line as rawText and put the English translation in text."""
+    out = []
+    for i, src in enumerate(finnish):
+        match = english[i] if i < len(english) else None
+        if match is None:
+            mid = (src["vodStartMs"] + src["vodEndMs"]) // 2
+            match = next((e for e in english if e["vodStartMs"] <= mid <= e["vodEndMs"]), None)
+        text = (match or src)["text"]
+        out.append({**src, "text": text, "rawText": src.get("rawText") or src["text"]})
+    return out
+
+
 def analyze(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
     vod_path = params.get("vodPath")
     map_name = params.get("map")
@@ -273,6 +301,14 @@ def analyze(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
             "BAD_PARAMS", f"startingSide {starting_side!r}", "Starting side must be attack or defense."
         )
     agents = params.get("agents") or None
+    from .speech_languages import normalize_language
+
+    try:
+        language = normalize_language(options.get("language"), default="en")
+    except ValueError:
+        raise SidecarError("BAD_PARAMS", f"language {options.get('language')!r}",
+                           "Pick a language Whisper can hear.") from None
+    options = {**options, "language": language}
 
     ctx.progress("ingest", 0.0, "Reading the video")
     info = ingest.probe(vod_path)
@@ -313,6 +349,7 @@ def analyze(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
             warnings.append(speaker_warning)
         ctx.progress("asr", 1.0, f"Transcribed {len(segments)} lines")
         transcript = Transcript(
+            language=options.get("language") or "en",
             asrModel=model_name,
             vocabVersion=V.load().version,
             audioTrack=track,

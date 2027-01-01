@@ -3,7 +3,7 @@
 
 Presets: `accurate` = large-v3 fp16 on CUDA, `fast` = large-v3-turbo fp16 on CUDA, `cpu` = small int8 (used
 automatically, with a warning, when no GPU is usable). A Radeon RX card runs the same two GPU presets through
-AMD's build of CTranslate2 (`assets/rocm.py`), which also calls its device "cuda". Settings: language "en", Silero VAD, no conditioning
+AMD's build of CTranslate2 (`assets/rocm.py`), which also calls its device "cuda". Settings: language "en" unless the caller asks for Finnish, Silero VAD, no conditioning
 on previous text (anti-hallucination), word timestamps, and an initial prompt + hotwords from the vocab for the map.
 
 Each round is transcribed as its own window so results stream to the UI round by round. A round owns the audio
@@ -370,14 +370,16 @@ def keep_segment(s: dict, previous: dict | None) -> bool:
 def apply_corrections(segments: list[dict], corrector: Corrector) -> list[dict]:
     out = []
     for s in segments:
-        fixed = corrector.correct(s["rawText"])
+        basis = s["text"] if s.get("rawText") and s["text"] != s["rawText"] else s["rawText"]
+        fixed = corrector.correct(basis)
         out.append({**s, "text": fixed.text, "corrections": [c.to_json() for c in fixed.corrections]})
     return out
 
 
 def transcribe(model: Any, preset: Preset, samples: np.ndarray, windows: list[Window], prompt: str, hotwords: str,
                ctx: Context | None = None,
-               on_round: Callable[[int, list[dict]], None] | None = None) -> list[dict]:
+               on_round: Callable[[int, list[dict]], None] | None = None,
+               language: str = "en", task: str = "transcribe") -> list[dict]:
     """Raw segments for every window, in order. on_round(round_index, segments) fires after each window."""
     total = sum(w.end - w.start for w in windows) or 1
     done = 0
@@ -390,7 +392,7 @@ def transcribe(model: Any, preset: Preset, samples: np.ndarray, windows: list[Wi
         kept: list[dict] = []
         if audio.size:
             segs, _ = model.transcribe(
-                audio, language="en", beam_size=preset.beam_size, vad_filter=True,
+                audio, language=language, task=task, beam_size=preset.beam_size, vad_filter=True,
                 condition_on_previous_text=False, word_timestamps=True, initial_prompt=prompt or None,
                 hotwords=hotwords or None,
             )

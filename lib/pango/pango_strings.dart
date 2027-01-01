@@ -7,6 +7,30 @@ abstract final class PangoStrings {
   static const reviewMatch = 'Review a match';
   static const reviewMatchTooltip =
       'Load a match video: find its rounds and transcribe the comms, all on this PC';
+  static const recordMatch = 'Record a match';
+  static const recordMatchTooltip =
+      'Pick the map and side, record the game, desktop audio and Discord, all on this PC';
+  static const recordTitle = 'Record a match';
+  static const recordHint =
+      'Start VALORANT yourself in borderless windowed mode. Exclusive fullscreen hides the captions.';
+  static const recordingName = 'Recording name';
+  static const recordingNameHint = 'Shown in the library. Leave blank to use the map and time.';
+  static const spokenLanguage = 'Spoken language';
+  static const spokenLanguageHint =
+      'Captions and the review transcript are English. English speech is kept as spoken.';
+  static const desktopAudio = 'Desktop audio';
+  static const commsSource = 'Comms';
+  static const discordFound = 'Discord';
+  static const discordMissing =
+      'Discord was not found. Comms will use the playback device, so game sound may mix in.';
+  static const startRecording = 'Start recording';
+  static const stopRecording = 'Stop';
+  static const recordingNow = 'Recording';
+  static const pickSide = 'Pick attack or defense';
+  static const finnishCaptions =
+      'Speech is shown as English on the overlay. The review transcript is translated the same way.';
+  static const gameAudioSilent = 'Desktop audio is silent';
+  static const commsSilent = 'No Discord audio yet';
   static const title = 'Match Review';
   static const back = 'Back to the library';
 
