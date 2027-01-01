@@ -305,14 +305,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not push version commit' }
 
       - name: Summary
+        env:
+          REL_VERSION: ${{ steps.version.outputs.version }}
+          REL_SIGNING: ${{ steps.signing.outputs.path }}
+          REL_R2: ${{ steps.r2.outputs.uploaded }}
+          REL_FEED: ${{ env.DOWNLOAD_BASE_URL }}/latest.json
+          REL_SHA256: ${{ steps.manifest.outputs.sha256 }}
         run: |
-          $version = '${{ steps.version.outputs.version }}'
-          @"
-          ## Windows release $version
-
-          - Signing: `${{ steps.signing.outputs.path }}`
-          - R2 upload: `${{ steps.r2.outputs.uploaded }}`
-          - Installer: ``PangoComms-Setup-$version.exe``
-          - Feed: ``${{ env.DOWNLOAD_BASE_URL }}/latest.json``
-          - SHA-256: `${{ steps.manifest.outputs.sha256 }}`
-          "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          $bt = [char]96
+          @(
+            "## Windows release $env:REL_VERSION"
+            ""
+            "- Signing: $bt$env:REL_SIGNING$bt"
+            "- R2 upload: $bt$env:REL_R2$bt"
+            "- Installer: ${bt}PangoComms-Setup-$env:REL_VERSION.exe$bt"
+            "- Feed: $bt$env:REL_FEED$bt"
+            "- SHA-256: $bt$env:REL_SHA256$bt"
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
