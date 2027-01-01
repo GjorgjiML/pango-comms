@@ -1,11 +1,14 @@
 # App screenshots
 
-Drop real PNG captures here to replace the on-page UI previews. Filenames are fixed so the site picks them up on the next `npm run build` / Docker image build:
+Real PNG captures (1586×993) from Pango Comms running on Windows:
 
 | File | Screen |
 | --- | --- |
+| `record.png` | Built-in game recording setup & isolated Discord loopback |
+| `translate.png` | Live captions & real-time translation language picker (99 languages) |
+| `review.png` | Match review: VOD player, 5-category scrubber & tagged synced transcript |
+| `comms.png` | Comms Dashboard tab: Team Calling Scorecard & Focus Timestamps |
+| `comms-timeline.png` | Comms Timeline tab: multi-lane speaker timeline & Mid-Round Strat Inspector |
+| `comms-round-calls.png` | Round Calls tab: round-by-round tagged calls & category filters |
+| `comms-speakers.png` | Speakers & Coach tab: IGL balance & round-phase breakdown |
 | `library.png` | Video library & weekly folder dashboard |
-| `review.png` | Match review: VOD player, round scrubber, synced transcript |
-| `comms.png` | Comms dashboard: call score & four focus cards |
-
-Recommended size: ~1600×1000 (or similar 16:10). Dark UI captures match the site best. Keep the window chrome if you can — the mockups already mirror the Flutter layout.

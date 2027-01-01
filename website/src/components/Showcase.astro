@@ -1,60 +1,73 @@
 ---
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import LibraryMock from './mocks/LibraryMock.astro';
-import ReviewMock from './mocks/ReviewMock.astro';
-import CommsMock from './mocks/CommsMock.astro';
 
 const shotsDir = join(process.cwd(), 'public', 'screenshots');
 
 const shots = [
   {
-    id: 'library',
-    file: 'library.png',
-    title: 'Video library & weekly dashboard',
+    id: 'record',
+    file: 'record.png',
+    title: 'Built-in game recording & isolated Discord loopback',
     caption:
-      'Home opens on the video library. Folders hold team VODs; an open folder shows mean call score, four focus cards, issues, and each week reviewed — with a weekly PDF export.',
+      'Pick the map, starting side, playback device, and spoken language — Pango Comms auto-detects Discord and records a multi-track MKV (game audio + isolated comms) right on your PC. Stopping opens Match Review immediately.',
+  },
+  {
+    id: 'translate',
+    file: 'translate.png',
+    title: 'Live captions & real-time translation across 99 languages',
+    caption:
+      'Choose any Whisper spoken language (Finnish, Croatian, Spanish, Korean, and 95 more). Non-English Discord comms are translated live to English on a click-through always-on-top overlay running on CPU, and carried into the review transcript.',
   },
   {
     id: 'review',
     file: 'review.png',
-    title: 'VOD player, round scrubber & synced transcript',
+    title: 'Match Review: VOD player, 5-category scrubber & tagged transcript',
     caption:
-      'Match Review is three panes: rounds on the left, video with round marks on the scrubber in the center, and the playing round’s transcript on the right. Click a line to seek.',
+      'Three-pane review with round scores on the left, color-coded Positions, Abilities, Macro, Mid-Round, and Trade Sync marks on the scrubber, and a synced transcript tagged with PRE-ROUND PLAN, UTIL SYNC, and MID-ROUND badges.',
   },
   {
     id: 'comms',
     file: 'comms.png',
-    title: 'Call score & four focus cards',
+    title: 'Comms Dashboard: Team Calling Scorecard & Focus Timestamps',
     caption:
-      'The Comms view scores each round out of 100 and counts Positions, Abilities, Where to play, and Agent and place from the transcript — with per-round breakdown and Markdown, JSON, or PDF export.',
+      'The pinned Dashboard tab grades team calling (S–F) across Macro Structure, Mid-Round Adaptation, Clarity & Conciseness, Util & Trade Sync, and Clutch & Dead-Comms — alongside Call Score, Focus & Call Timestamps, and Markdown/JSON/PDF exports.',
+  },
+  {
+    id: 'timeline',
+    file: 'comms-timeline.png',
+    title: 'Interactive Comms Timeline & Mid-Round Strat Inspector',
+    caption:
+      'Multi-lane speaker timeline with round phase bands (Pre-Round, Default, Mid-Round/Late), colored timestamp pins, clickable Round Call Timestamps chips, and a 4-part Mid-Round Strat Calls inspector (Trigger Info, Team Ack, Util Sync, Outcome).',
+  },
+  {
+    id: 'round-calls',
+    file: 'comms-round-calls.png',
+    title: 'Round Calls: tagged call-by-call breakdown',
+    caption:
+      'Browse every tagged call round by round with instant category filters (Positions, Abilities, Where to play, Agent and place) and an All rounds / R# jump strip. Click any call to seek the video straight to that timestamp.',
+  },
+  {
+    id: 'speakers',
+    file: 'comms-speakers.png',
+    title: 'Speakers & Coach: IGL balance & round-phase breakdown',
+    caption:
+      'Auto-detects Primary IGL, Secondary Caller, and Util Coordinator roles with per-speaker airtime bars, overlap counts, Comms Breakdown by Round Phase, and Top Team Calling Fixes with clickable clip jumps.',
   },
 ].map((shot) => ({
   ...shot,
   hasPhoto: existsSync(join(shotsDir, shot.file)),
 }));
-
-const allPhotos = shots.every((shot) => shot.hasPhoto);
 ---
 
 <section class="section showcase" id="showcase">
   <div class="container">
     <div class="section-head">
       <p class="section-eyebrow">Interface</p>
-      <h2 class="section-title">{allPhotos ? 'App screenshots' : 'App screenshots & UI previews'}</h2>
+      <h2 class="section-title">App screenshots</h2>
       <p class="section-lead">
-        {
-          allPhotos ? (
-            'Real captures from Pango Comms running on Windows — weekly folder dashboard, match review player, and comms breakdown.'
-          ) : (
-            <>
-              Faithful previews of the Flutter screens shipping today. Drop real captures into{' '}
-              <code class="mono">website/public/screenshots/</code> (
-              <span class="mono">library.png</span>, <span class="mono">review.png</span>,{' '}
-              <span class="mono">comms.png</span>) and rebuild to replace these mockups.
-            </>
-          )
-        }
+        Real captures from Pango Comms v1.0.6 running on Windows — built-in game recording, live
+        translation, Match Review, and all four Comms tabs.
       </p>
     </div>
 
@@ -62,8 +75,8 @@ const allPhotos = shots.every((shot) => shot.hasPhoto);
       {
         shots.map((shot) => (
           <figure class="shot card" id={`shot-${shot.id}`}>
-            <div class:list={['shot-frame', { 'shot-frame--photo': shot.hasPhoto }]}>
-              {shot.hasPhoto ? (
+            <div class="shot-frame shot-frame--photo">
+              {shot.hasPhoto && (
                 <img
                   class="shot-photo"
                   src={`/screenshots/${shot.file}`}
@@ -72,12 +85,6 @@ const allPhotos = shots.every((shot) => shot.hasPhoto);
                   width="1586"
                   height="993"
                 />
-              ) : (
-                <div class="shot-mock" aria-hidden="true">
-                  {shot.id === 'library' && <LibraryMock />}
-                  {shot.id === 'review' && <ReviewMock />}
-                  {shot.id === 'comms' && <CommsMock />}
-                </div>
               )}
             </div>
             <figcaption>
@@ -105,12 +112,8 @@ const allPhotos = shots.every((shot) => shot.hasPhoto);
   .shot-frame {
     background: #0a0a0e;
     border-bottom: 1px solid var(--border);
-    aspect-ratio: 16 / 10;
-    overflow: hidden;
-  }
-
-  .shot-frame--photo {
     aspect-ratio: 1586 / 993;
+    overflow: hidden;
   }
 
   .shot-photo {
@@ -118,12 +121,6 @@ const allPhotos = shots.every((shot) => shot.hasPhoto);
     height: 100%;
     object-fit: contain;
     display: block;
-  }
-
-  .shot-mock {
-    width: 100%;
-    height: 100%;
-    padding: 0.85rem;
   }
 
   figcaption {
@@ -141,6 +138,6 @@ const allPhotos = shots.every((shot) => shot.hasPhoto);
     color: var(--text-muted);
     font-size: 0.94rem;
     line-height: 1.55;
-    max-width: 68ch;
+    max-width: 72ch;
   }
 </style>

@@ -2,38 +2,38 @@
 const audience = [
   {
     title: 'VALORANT players',
-    body: 'Review your own POV VODs after a scrim or ranked block without scrubbing blindly for the round that mattered.',
+    body: 'Record matches with isolated Discord comms and live translated captions, or review your POV VODs without scrubbing blindly for key rounds.',
   },
   {
     title: 'IGLs',
-    body: 'See what the team actually said — plans, places, and vague calls — lined up with each round’s score and timeline.',
+    body: 'Inspect mid-round strat calls, Macro/Mid-Round/Trade Sync timestamps, dual-IGL overlaps, and whether your calls were acknowledged.',
   },
   {
     title: 'Coaches',
-    body: 'File matches into team folders, open a weekly dashboard, and export PDFs for the next review meeting.',
+    body: 'Use the Team Calling Scorecard, speaker balance, and phase breakdowns — then file matches into team folders and export weekly PDFs.',
   },
 ];
 
 const steps = [
   {
     n: '01',
-    title: 'Drop in a match video',
-    body: 'Any file ffmpeg can read (MP4, MKV, MOV, WebM, AVI, and more). Pick the map, optional starting side, and comms track — then analyze on this PC.',
+    title: 'Record a match or drop a VOD',
+    body: 'Record VALORANT directly with WASAPI desktop audio, isolated Discord loopback, and optional CPU-only live English captions translated from 99 languages — or drop in any MP4, MKV, MOV, WebM, or AVI.',
   },
   {
     n: '02',
-    title: 'Rounds & scrubber marks',
-    body: 'The engine reads the HUD score and timer, finds every round, and marks them on the video scrubber so you can jump straight there.',
+    title: 'Rounds, phases & scrubber marks',
+    body: 'Reads the HUD score and timer to find every round, maps round phases (Pre-Round to Clutch), and marks Positions, Abilities, Macro, Mid-Round, and Trade Sync moments on the video scrubber.',
   },
   {
     n: '03',
-    title: 'Synced VALORANT comms',
-    body: 'Team voice is transcribed with agent names, abilities, and map callouts biased in. Lines stay timestamped; click a line to seek the VOD.',
+    title: 'Synced comms & live translation',
+    body: 'Transcribes team voice with VALORANT agents, abilities, and map callouts biased in, translates non-English speech to English, and tags lines with PRE-ROUND PLAN, UTIL SYNC, and MID-ROUND badges.',
   },
   {
     n: '04',
-    title: 'Scores, focus cards, PDFs',
-    body: 'Each round gets a call score out of 100. Four focus cards count Positions, Abilities, Where to play, and Agent and place. Folders roll up into a weekly dashboard with weekly and comms PDF exports.',
+    title: 'Team dashboards, timelines & PDFs',
+    body: 'Switch across four pinned Comms tabs — Dashboard, Timeline, Round Calls, and Speakers & Coach — with Team Calling Scorecards, 4-part strat structure checks, weekly folder rollups, and Markdown/JSON/PDF export.',
   },
 ];
 ---
@@ -42,13 +42,13 @@ const steps = [
   <div class="container">
     <div class="section-head about-head">
       <p class="section-eyebrow">What Pango Comms is about</p>
-      <h2 class="section-title">Local VOD and team-comms review for VALORANT</h2>
+      <h2 class="section-title">Local game recording, live translation &amp; team-comms review for VALORANT</h2>
       <p class="section-lead">
         Pango Comms is a free, open-source Windows desktop app in the
         <a href="https://app.pango-coach.app" target="_blank" rel="noopener noreferrer"
           >Pango Coach</a
-        > ecosystem. It is built for players, IGLs, and coaches who review scrims and matches after
-        the game — not live overlays, not cloud uploads.
+        > ecosystem. Record matches with click-through live translated captions on CPU, then break
+        down team calling, mid-round strats, and timelines after the game — with zero cloud uploads.
       </p>
     </div>
 
@@ -67,21 +67,21 @@ const steps = [
       <div>
         <h3>Why it’s 100% local</h3>
         <p>
-          VODs, audio, and transcripts never leave your PC. Match data lives in
-          <code class="mono">%LOCALAPPDATA%\IcarusPango</code> — analyses, VOD copies, models, and
-          settings. Network use is only for user-initiated, checksummed model downloads and checking
-          for app updates. Nothing is uploaded for processing.
+          Recordings, VODs, audio, live captions, and transcripts never leave your PC. Match data
+          lives in <code class="mono">%LOCALAPPDATA%\IcarusPango</code> — recordings, analyses,
+          models, and settings. Live captions run on your CPU so VALORANT keeps the GPU, and
+          network use is only for checksummed model downloads and update checks.
         </p>
       </div>
       <ul>
-        <li>No cloud VOD or transcript upload</li>
-        <li>Original video files stay where you left them</li>
+        <li>No cloud VOD, audio, or transcript upload</li>
+        <li>CPU-only live Whisper captions keep GPU headroom for VALORANT</li>
         <li>Speech &amp; comms models download once onto this machine</li>
       </ul>
     </div>
 
     <div class="workflow">
-      <h3 class="workflow-title">From drop-in VOD to weekly PDF</h3>
+      <h3 class="workflow-title">From live match to team calling review</h3>
       <ol class="workflow-steps">
         {
           steps.map((step) => (

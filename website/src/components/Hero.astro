@@ -12,13 +12,14 @@ const hasHeroShot = existsSync(join(process.cwd(), 'public', 'screenshots', 'rev
       <p class="eyebrow">Pango Coach · Windows desktop</p>
       <h1>
         <span class="hero-brand">Pango Comms</span>
-        <span class="hero-tag">Review match VODs and team voice — entirely on your PC.</span>
+        <span class="hero-tag">Record matches, translate live comms, and review team calling — entirely on your PC.</span>
       </h1>
       <p class="hero-lead">
-        Drop in a VALORANT match video. Get automatic round detection and scores, scrubber marks,
-        VALORANT-aware transcription synced to the VOD, call scoring with four focus cards, and
-        weekly PDF reports. Free, open source, and offline — VODs, audio, and transcripts never
-        leave this machine.
+        Record VALORANT with isolated game and Discord audio and get live English captions
+        translated from 99 languages on a click-through overlay — or drop in any match VOD. Review
+        automatic round detection, synced VALORANT-aware transcripts, mid-round strat detection,
+        interactive speaker timelines, Macro/Mid-Round/Trade Sync timestamps, and team calling
+        dashboards. Free, open source, and 100% local.
       </p>
 
       <div class="hero-download card">
@@ -69,73 +70,14 @@ const hasHeroShot = existsSync(join(process.cwd(), 'public', 'screenshots', 'rev
           <a class="hero-shot" href="#showcase" aria-label="View full-size Pango Comms screenshots">
             <img
               src="/screenshots/review.png"
-              alt="Pango Comms Match Review showing a VALORANT Bind VOD, round list, scrubber, and synced team voice transcript"
+              alt="Pango Comms Match Review showing a VALORANT Bind VOD, round list, color-coded call scrubber, and synced team voice transcript with call-type badges"
               width="1586"
               height="993"
               loading="eager"
               decoding="async"
             />
           </a>
-        ) : (
-          <div class="mock-window" aria-hidden="true">
-            <div class="mock-chrome">
-              <span></span><span></span><span></span>
-              <div class="mock-title">Match Review · Haven scrim</div>
-            </div>
-            <div class="mock-body">
-              <aside class="mock-rounds">
-                <div class="mock-label">Rounds</div>
-                <div class="mock-round active">
-                  <span>R12</span><span class="score">6–5</span><span class="won">Won</span>
-                </div>
-                <div class="mock-round">
-                  <span>R11</span><span class="score">5–5</span><span class="lost">Lost</span>
-                </div>
-                <div class="mock-round">
-                  <span>R10</span><span class="score">5–4</span><span class="won">Won</span>
-                </div>
-                <div class="mock-round">
-                  <span>R9</span><span class="score">4–4</span><span class="won">Won</span>
-                </div>
-              </aside>
-              <div class="mock-center">
-                <div class="mock-video">
-                  <div class="mock-hud">
-                    <span class="ally">6</span>
-                    <span class="timer">1:24</span>
-                    <span class="enemy">5</span>
-                  </div>
-                  <div class="mock-scrubber">
-                    <i style="left: 8%"></i>
-                    <i style="left: 18%"></i>
-                    <i style="left: 29%"></i>
-                    <i style="left: 41%"></i>
-                    <i style="left: 52%"></i>
-                    <i class="now" style="left: 61%"></i>
-                    <i style="left: 72%"></i>
-                    <i style="left: 84%"></i>
-                  </div>
-                </div>
-                <div class="mock-focus">
-                  <div class="focus-card"><small>Positions</small><strong>Heaven 4</strong></div>
-                  <div class="focus-card"><small>Abilities</small><strong>Smoke 3</strong></div>
-                  <div class="focus-card"><small>Where to play</small><strong>Default 2</strong></div>
-                  <div class="focus-card"><small>Agent + place</small><strong>Jett A 2</strong></div>
-                </div>
-              </div>
-              <aside class="mock-comms">
-                <div class="mock-label">Comms · Round 12</div>
-                <p><em>01:04</em> two B main one lit for 80</p>
-                <p class="dim"><em>01:11</em> smoke CT, I flash</p>
-                <p><em>01:18</em> default A, watch mid</p>
-                <div class="call-score">
-                  <span>Call score</span>
-                  <strong>72</strong>
-                </div>
-              </aside>
-            </div>
-          </div>
-        )
+        ) : null
       }
     </div>
   </div>
