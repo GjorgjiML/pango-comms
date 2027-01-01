@@ -201,7 +201,7 @@ def _transcribe(
                 "windows": [w.__dict__ for w in windows],
                 "language": options.get("language") or "en",
                 "translate": bool(options.get("translate")),
-                "translateVersion": 2,
+                "translateVersion": 3,
             }
         )
 
@@ -215,7 +215,13 @@ def _transcribe(
             if model_name != preset.model and driver is not None and not gave_up and asr.cuda_available():
                 continue  # made on the processor before the Radeon card could transcribe
             segs = [s for w in windows for s in stored["rounds"].get(str(w.round), [])]
-            return segs, model_name, list(stored.get("warnings", []))
+            info_dev = {
+                "device": stored.get("device"),
+                "computeType": stored.get("computeType"),
+                "deviceName": stored.get("deviceName"),
+                "label": stored.get("deviceLabel"),
+            }
+            return segs, model_name, list(stored.get("warnings", [])), info_dev
 
     corrector = Corrector(V.load(), map_name, agents)
     samples = ingest.read_wav(wav)
@@ -230,7 +236,12 @@ def _transcribe(
 
         def on_round(round_index: int, segs: list[dict]) -> None:
             done[str(round_index)] = segs
-            doc = {"key": key, "warnings": warnings, "rounds": done, **({"radeonStopped": stopped} if stopped else {})}
+            doc = {
+                "key": key, "warnings": warnings, "rounds": done,
+                "device": used.device, "computeType": used.compute_type, "model": used.model,
+                "deviceName": _device_name(used), "deviceLabel": asr.device_label(used),
+                **({"radeonStopped": stopped} if stopped else {}),
+            }
             tmp = raw_path.with_suffix(".json.partial")
             tmp.write_text(json.dumps(doc), encoding="utf-8")
             tmp.replace(raw_path)
@@ -280,20 +291,45 @@ def _transcribe(
         model, used, _ = asr.load_model(preset_name="cpu", ctx=ctx, allow_download=allow_download)
         done = transcribe(model, used, warnings, driver)
     segs = [s for w in windows for s in done.get(str(w.round), [])]
-    return segs, used.model, warnings
+    label = asr.device_label(used)
+    ctx.progress("asr", 1.0, label)
+    return segs, used.model, warnings, {
+        "device": used.device,
+        "computeType": used.compute_type,
+        "deviceName": _device_name(used),
+        "label": label,
+    }
+
+
+def _device_name(used: asr.Preset) -> str | None:
+    from ..assets import hardware
+
+    if used.device != "cuda":
+        return "CPU"
+    card = hardware.gpu()
+    return card.name if card is not None else "GPU"
+
+
+def _overlap(a: dict, b: dict) -> int:
+    return max(0, min(a["vodEndMs"], b["vodEndMs"]) - max(a["vodStartMs"], b["vodStartMs"]))
 
 
 def _with_english(original: list[dict], english: list[dict]) -> list[dict]:
-    """Put the English translation in text and keep the overlapping original-language line in rawText."""
+    """Put the English translation in text and keep the overlapping original-language lines in rawText."""
     if not english:
         return list(original)
     out = []
-    for i, eng in enumerate(english):
-        mid = (eng["vodStartMs"] + eng["vodEndMs"]) // 2
-        src = next((s for s in original if s["vodStartMs"] <= mid <= s["vodEndMs"]), None)
-        if src is None and i < len(original):
-            src = original[i]
-        raw_text = (src.get("rawText") or src["text"]) if src is not None else eng["text"]
+    for eng in english:
+        hits = [s for s in original if _overlap(s, eng) > 0]
+        if not hits and original:
+            mid = (eng["vodStartMs"] + eng["vodEndMs"]) // 2
+            hits = [min(original, key=lambda s: abs(((s["vodStartMs"] + s["vodEndMs"]) // 2) - mid))]
+        raw_parts = []
+        for src in hits:
+            piece = (src.get("rawText") or src["text"] or "").strip()
+            if piece and piece not in raw_parts:
+                raw_parts.append(piece)
+        raw_text = " ".join(raw_parts) if raw_parts else eng["text"]
         out.append({**eng, "text": eng["text"], "rawText": raw_text})
     return out
 
@@ -354,7 +390,7 @@ def analyze(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
         track, track_warnings = _choose_track(info, params.get("audioTrack"), cache, ctx)
         warnings += track_warnings
         with gpu.exclusive(ctx, "asr", "Waiting for the GPU"):
-            raw, model_name, asr_warnings = _transcribe(
+            raw, model_name, asr_warnings, asr_device = _transcribe(
                 info, track, rounds, map_name, agents, options, cache, ctx
             )
             gc.collect()
@@ -373,7 +409,12 @@ def analyze(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
             separation="none",
             segments=segments,
             diarization=diarization,
+            asrDevice=asr_device.get("device"),
+            asrComputeType=asr_device.get("computeType"),
+            asrDeviceName=asr_device.get("deviceName"),
         )
+        if asr_device.get("label"):
+            warnings.append(asr_device["label"])
     elif "asr" in stages:
         warnings.append("No rounds were found, so comms weren't transcribed.")
 

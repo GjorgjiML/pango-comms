@@ -197,3 +197,49 @@ def test_with_english_keeps_english_in_text_and_original_in_raw_text():
     merged = _with_english(orig, eng)
     assert [m["text"] for m in merged] == ["two A", "rotate now"]
     assert merged[0]["rawText"] == "kaksi A"
+
+
+def test_translate_uses_valorant_prompt_beam_five_and_no_hotwords():
+    samples = np.zeros(asr.SAMPLE_RATE * 20, dtype=np.float32)
+    model = FakeModel([[seg("two B", 1.0, 2.0)]])
+    asr.transcribe(model, asr.PRESETS["accurate"], samples, asr.windows_for(ROUNDS[:1], 20_000),
+                   "Abyss callouts: Bridge.", "Bridge", language="fi", task="translate")
+    _, kw = model.calls[0]
+    assert kw["task"] == "translate"
+    assert kw["beam_size"] == 5
+    assert kw["vad_filter"] is True
+    assert kw["hotwords"] is None
+    assert kw["initial_prompt"].startswith("Translate the team comms into natural English.")
+    assert "Abyss callouts: Bridge." in kw["initial_prompt"]
+
+
+def test_transcribe_keeps_hotwords_when_not_translating():
+    samples = np.zeros(asr.SAMPLE_RATE * 20, dtype=np.float32)
+    model = FakeModel([[seg("kaksi B", 1.0, 2.0)]])
+    asr.transcribe(model, asr.PRESETS["accurate"], samples, asr.windows_for(ROUNDS[:1], 20_000),
+                   "Abyss callouts: Bridge.", "Bridge", language="fi", task="transcribe")
+    _, kw = model.calls[0]
+    assert kw["hotwords"] == "Bridge"
+    assert kw["initial_prompt"] == "Abyss callouts: Bridge."
+
+
+def test_device_label_names_the_gpu_and_model(monkeypatch):
+    from pango_sidecar.assets import hardware
+
+    monkeypatch.setattr(hardware, "gpu", lambda: SimpleNamespace(name="NVIDIA GeForce RTX 3070", kind="nvidia"))
+    assert asr.device_label(asr.PRESETS["accurate"]) == "Transcribing on GPU (NVIDIA GeForce RTX 3070) · large-v3 float16"
+    assert asr.device_label(asr.PRESETS["cpu"]) == "Transcribing on CPU · small"
+
+
+def test_with_english_joins_overlapping_original_lines():
+    from pango_sidecar.pipeline.run import _with_english
+
+    orig = [
+        {"vodStartMs": 0, "vodEndMs": 1000, "text": "yksi", "rawText": "yksi"},
+        {"vodStartMs": 1000, "vodEndMs": 2200, "text": "kaksi", "rawText": "kaksi"},
+    ]
+    eng = [{"vodStartMs": 200, "vodEndMs": 2000, "text": "one two", "rawText": "one two"}]
+    merged = _with_english(orig, eng)
+    assert merged[0]["text"] == "one two"
+    assert merged[0]["rawText"] == "yksi kaksi"
+

@@ -261,6 +261,61 @@ def _need_model(spec: ModelSpec, ctx: Context | None, allow_download: bool, root
     download_model(spec, ctx, root)
 
 
+
+FLOAT16_MIN_FREE_MB = 4200
+
+
+def _free_vram_mb() -> int | None:
+    from ..assets import hardware
+
+    card = hardware.gpu()
+    if card is None or card.kind != "nvidia":
+        return None
+    return card.free_mb
+
+
+def device_label(preset: Preset) -> str:
+    """Human label for progress and analysis notes."""
+    from ..assets import hardware
+
+    if preset.device != "cuda":
+        return f"Transcribing on CPU · {preset.model}"
+    card = hardware.gpu()
+    name = card.name if card is not None else "GPU"
+    return f"Transcribing on GPU ({name}) · {preset.model} {preset.compute_type}"
+
+
+def _build_nvidia(preset: Preset, ctx: Context | None, allow_download: bool,
+                  root: Path | None) -> tuple[Any, Preset, list[str]]:
+    """Load the CUDA preset. Prefer float16; use int8_float16 when free VRAM is low; fall back to CPU small."""
+    free_mb = _free_vram_mb()
+    chosen = preset
+    if preset.compute_type == "float16" and free_mb is not None and free_mb < FLOAT16_MIN_FREE_MB:
+        try:
+            import ctranslate2
+
+            if "int8_float16" in ctranslate2.get_supported_compute_types("cuda"):
+                chosen = replace(preset, compute_type="int8_float16")
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        return _build(chosen, ctx, allow_download, root), chosen, []
+    except Exception as exc:  # noqa: BLE001
+        if chosen.compute_type != "int8_float16":
+            try:
+                retry = replace(preset, compute_type="int8_float16")
+                return _build(retry, ctx, allow_download, root), retry, [
+                    f"GPU float16 could not start ({exc}); using int8_float16."
+                ]
+            except Exception as exc2:  # noqa: BLE001
+                exc = exc2
+        cpu = PRESETS["cpu"]
+        model = _build(cpu, ctx, allow_download, root)
+        return model, cpu, [
+            f"GPU transcription could not start ({exc}). {ON_PROCESSOR}"
+        ]
+
+
 def load_model(preset_name: str, ctx: Context | None = None, allow_download: bool = False,
                root: Path | None = None) -> tuple[Any, Preset, list[str]]:
     """The WhisperModel for a preset, falling back to the CPU preset without a GPU. Returns (model, preset, warnings)."""
@@ -272,7 +327,7 @@ def load_model(preset_name: str, ctx: Context | None = None, allow_download: boo
     radeon = rocm.card()
     problem = _gpu_problem(radeon, ctx)
     if problem is None and radeon is None:
-        return _build(preset, ctx, allow_download, root), preset, []
+        return _build_nvidia(preset, ctx, allow_download, root)
     if problem is None:
         _need_model(MODELS[preset.model], ctx, allow_download, root)
         tried = rocm.check(radeon, model_dir(MODELS[preset.model], root), ctx)
@@ -413,6 +468,13 @@ def detect_language(model: Any, samples: np.ndarray, *, max_s: float = 30.0) -> 
     return "en"
 
 
+def translate_prompt(prompt: str) -> str | None:
+    """Ask Whisper to write English, while keeping the map's VALORANT vocabulary."""
+    body = (prompt or "").strip()
+    lead = "Translate the team comms into natural English."
+    return f"{lead} {body}".strip() if body else lead
+
+
 def transcribe(model: Any, preset: Preset, samples: np.ndarray, windows: list[Window], prompt: str, hotwords: str,
                ctx: Context | None = None,
                on_round: Callable[[int, list[dict]], None] | None = None,
@@ -424,14 +486,17 @@ def transcribe(model: Any, preset: Preset, samples: np.ndarray, windows: list[Wi
     for w in windows:
         if ctx is not None:
             ctx.check_cancelled()
-            ctx.progress("asr", done / total, f"Transcribing round {w.round + 1}")
+            ctx.progress("asr", done / total, f"{device_label(preset)} · round {w.round + 1}")
         audio = samples[w.start * SAMPLE_RATE // 1000:w.end * SAMPLE_RATE // 1000]
         kept: list[dict] = []
         if audio.size:
+            # English hotwords bias a translation toward copied callouts ("A on A").
+            # Keep the VALORANT prompt, VAD and beam search, but drop hotwords while translating.
             segs, _ = model.transcribe(
-                audio, language=language, task=task, beam_size=preset.beam_size, vad_filter=True,
-                condition_on_previous_text=False, word_timestamps=True, initial_prompt=prompt or None,
-                hotwords=hotwords or None,
+                audio, language=language, task=task, beam_size=max(preset.beam_size, 5), vad_filter=True,
+                condition_on_previous_text=False, word_timestamps=True,
+                initial_prompt=(translate_prompt(prompt) if task == "translate" else (prompt or None)),
+                hotwords=None if task == "translate" else (hotwords or None),
             )
             for seg in segs:
                 if ctx is not None:
