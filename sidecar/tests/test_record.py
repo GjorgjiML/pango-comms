@@ -34,11 +34,30 @@ def test_pad_pcm_fills_idle_loopback_gaps():
     assert pcm[4:] == b"\x00" * (len(pcm) - 4)
 
 
-def test_video_args_use_valorant_hwnd_or_desktop():
+def test_video_args_capture_the_valorant_hwnd_only():
     hwnd = record.video_args({"hwnd": 1234, "title": "VALORANT"})
     assert "gfxcapture=hwnd=1234" in hwnd[3]
-    desktop = record.video_args(None)
-    assert desktop[3].startswith("ddagrab=")
+    assert "capture_cursor=0" in hwnd[3]
+    assert "ddagrab" not in hwnd[3]
+    try:
+        record.video_args(None)
+    except Exception as exc:
+        assert getattr(exc, "code", "") == "VALORANT_NOT_FOUND" or "VALORANT" in str(exc)
+    else:
+        raise AssertionError("missing window must not fall back to the desktop")
+
+
+def test_choose_valorant_window_prefers_shipping_unreal_window():
+    chosen = capture_sources.choose_valorant_window([
+        {"hwnd": 1, "exe": "VALORANT.exe", "className": "Chrome_WidgetWin_0", "title": "VALORANT",
+         "visible": True, "owned": False, "width": 800, "height": 600},
+        {"hwnd": 2, "exe": "VALORANT-Win64-Shipping.exe", "className": "VALORANTUnrealWindow",
+         "title": "VALORANT", "visible": True, "owned": False, "width": 1920, "height": 1080},
+        {"hwnd": 3, "exe": "VALORANT-Win64-Shipping.exe", "className": "VALORANTUnrealWindow",
+         "title": "VALORANT", "visible": True, "owned": True, "width": 1920, "height": 1080},
+    ])
+    assert chosen is not None and chosen["hwnd"] == 2
+    assert capture_sources.choose_valorant_window([]) is None
 
 
 def test_mux_args_label_game_and_comms(tmp_path: Path):

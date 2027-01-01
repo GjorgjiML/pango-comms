@@ -74,13 +74,21 @@ def request_stop() -> bool:
 
 
 def video_args(window: dict[str, Any] | None) -> list[str]:
-    """lavfi source for the VALORANT window, or the primary display."""
-    if window and window.get("hwnd"):
-        src = f"gfxcapture=hwnd={int(window['hwnd'])}:capture_cursor=0:max_framerate={FPS}"
-    elif window:
-        src = f"gfxcapture=window_title=VALORANT:capture_cursor=0:max_framerate={FPS}"
-    else:
-        src = f"ddagrab=framerate={FPS}:draw_mouse=0"
+    """Windows Graphics Capture of the VALORANT window itself.
+
+    Captures that window's own content, so windows on top of it, including the
+    caption overlay, are not recorded. There is no desktop fallback.
+    """
+    if not window or not window.get("hwnd"):
+        raise SidecarError(
+            "VALORANT_NOT_FOUND",
+            "VALORANT window not found",
+            "Start VALORANT first. Recording captures the VALORANT window, not the desktop.",
+        )
+    src = (
+        f"gfxcapture=hwnd={int(window['hwnd'])}:capture_cursor=0:capture_border=0:"
+        f"display_border=0:max_framerate={FPS}"
+    )
     return ["-f", "lavfi", "-i", src]
 
 
@@ -155,11 +163,16 @@ def _run_session(params: dict[str, Any], ctx: Context, sources: dict[str, Any],
     warnings: list[str] = []
 
     window = sources.get("valorantWindow")
-    if window is None:
-        warnings.append("VALORANT was not found, so the whole display was recorded.")
-        ctx.progress("record", 0.0, "Recording the display")
-    else:
-        ctx.progress("record", 0.0, "Recording VALORANT")
+    if not window or not window.get("hwnd"):
+        raise SidecarError(
+            "VALORANT_NOT_FOUND",
+            "VALORANT window not found",
+            "Start VALORANT first. Recording captures the VALORANT window, not the desktop.",
+        )
+    label = window.get("title") or "VALORANT"
+    ctx.progress("record", 0.0, f"Recording the VALORANT window ({label})")
+    if window.get("minimized"):
+        warnings.append("VALORANT was minimized when recording started. Restore it so the game is captured.")
 
     video_proc, encoder = _start_video(video_path, window)
     game = _AudioWriter(game_wav, device_id=game_device)
@@ -296,10 +309,11 @@ def _start_video(path: Path, window: dict[str, Any] | None) -> tuple[subprocess.
         _stop_video(proc)
         last_err = getattr(proc, "_pango_stderr", "") or last_err
         path.unlink(missing_ok=True)
-    # Window capture can fail if the title moved; fall back to the desktop once.
-    if window is not None:
-        return _start_video(path, None)
-    raise SidecarError("RECORD_FAILED", last_err, "The game video couldn't be recorded.")
+    raise SidecarError(
+        "RECORD_FAILED",
+        last_err,
+        "The VALORANT window couldn't be recorded. Keep VALORANT open and try again.",
+    )
 
 
 def _video_started(proc: subprocess.Popen[bytes], path: Path, timeout_s: float = 3.0) -> bool:

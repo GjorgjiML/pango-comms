@@ -59,7 +59,14 @@ void main() {
           'discord': [
             {'pid': 9, 'name': 'Discord.exe'}
           ],
-          'valorantWindow': null,
+          'valorantWindow': {
+            'hwnd': 42,
+            'title': 'VALORANT',
+            'exe': 'VALORANT-Win64-Shipping.exe',
+            'width': 1920,
+            'height': 1080,
+            'minimized': false,
+          },
           'defaultPlayback': 'dev1',
         },
       });
@@ -84,6 +91,8 @@ void main() {
     expect(find.byKey(const ValueKey('pango-record-name')), findsOneWidget);
     expect(find.byKey(const ValueKey('pango-record-language')), findsOneWidget);
     expect(find.text('Finnish'), findsOneWidget);
+    expect(find.byKey(const ValueKey('pango-record-capture-source')), findsOneWidget);
+    expect(find.textContaining('VALORANT-Win64-Shipping.exe'), findsOneWidget);
   });
 
   test('analyze request for a recording asks for the chosen language', () {

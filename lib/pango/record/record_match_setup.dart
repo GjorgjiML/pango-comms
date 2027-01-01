@@ -58,6 +58,7 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
   String _status = PangoStrings.recordingNow;
   final _captions = <SidecarCaption>[];
   late final OverlayChannel _overlay;
+  Timer? _sourcePoll;
 
   SidecarClient get _client => ref.read(sidecarClientProvider);
 
@@ -71,6 +72,9 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
     };
     _loadPrefs();
     unawaited(_loadSources());
+    _sourcePoll = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!_recording) unawaited(_loadSources());
+    });
   }
 
   void _loadPrefs() {
@@ -101,6 +105,7 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
 
   @override
   void dispose() {
+    _sourcePoll?.cancel();
     _overlay.onAction = null;
     _name.dispose();
     super.dispose();
@@ -119,8 +124,17 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
     }
   }
 
+  Map<String, dynamic>? get _valorantWindow {
+    final window = _sources?['valorantWindow'];
+    return window is Map<String, dynamic> ? window : null;
+  }
+
   bool get _canStart =>
-      _map != null && _side != null && !_recording && _deviceId != null;
+      _map != null &&
+      _side != null &&
+      !_recording &&
+      _deviceId != null &&
+      _valorantWindow != null;
 
   Future<void> _start() async {
     final map = _map;
@@ -255,6 +269,19 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
       context,
       MatchReviewScreen.route(session),
     );
+  }
+
+  String _captureSourceLabel() {
+    final window = _valorantWindow;
+    if (window == null) return PangoStrings.valorantWindowMissing;
+    final title = window['title'] ?? 'VALORANT';
+    final exe = window['exe'];
+    final width = window['width'];
+    final height = window['height'];
+    final bits = <String>['${PangoStrings.valorantWindowFound}: $title'];
+    if (exe != null) bits.add('$exe');
+    if (width != null && height != null) bits.add('${width}x$height');
+    return bits.join(' · ');
   }
 
   String _clock(int ms) {
@@ -454,6 +481,18 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
                           ? PangoStrings.discordMissing
                           : '${PangoStrings.discordFound}: ${(discord.first as Map)['name']}',
                     ),
+                    const SizedBox(height: 16),
+                    const Text(PangoStrings.captureSource),
+                    const SizedBox(height: 6),
+                    Text(
+                      _captureSourceLabel(),
+                      key: const ValueKey('pango-record-capture-source'),
+                    ),
+                    if (_valorantWindow?['minimized'] == true) ...[
+                      const SizedBox(height: 6),
+                      Text(PangoStrings.valorantWindowMinimized,
+                          style: TextStyle(color: theme.mutedForeground)),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       Text(_error!, style: TextStyle(color: theme.destructive)),

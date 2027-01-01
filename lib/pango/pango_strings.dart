@@ -12,7 +12,7 @@ abstract final class PangoStrings {
       'Pick the map and side, record the game, desktop audio and Discord, all on this PC';
   static const recordTitle = 'Record a match';
   static const recordHint =
-      'Start VALORANT yourself in borderless windowed mode. Exclusive fullscreen hides the captions.';
+      'Start VALORANT yourself in borderless windowed mode. Recording captures the VALORANT window only, so other windows on top of the game are not recorded. Exclusive fullscreen hides the captions.';
   static const recordingName = 'Recording name';
   static const recordingNameHint = 'Shown in the library. Leave blank to use the map and time.';
   static const spokenLanguage = 'Spoken language';
@@ -26,6 +26,12 @@ abstract final class PangoStrings {
   static const showLiveCaptions = 'Show live captions';
   static const showLiveCaptionsHint =
       'Turn off to hide the caption overlay while recording. The recording strip stays.';
+  static const captureSource = 'Video source';
+  static const valorantWindowFound = 'VALORANT window';
+  static const valorantWindowMissing =
+      'VALORANT window not found. Start VALORANT, then this screen will pick up its window. The desktop is not recorded.';
+  static const valorantWindowMinimized =
+      'VALORANT is minimized. Restore it so the game window is captured.';
   static const desktopAudio = 'Desktop audio';
   static const commsSource = 'Comms';
   static const discordFound = 'Discord';
