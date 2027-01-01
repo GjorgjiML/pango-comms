@@ -77,9 +77,11 @@ class LiveTranslator:
         return out[-MAX_CAPTIONS:]
 
 
-def whisper_captions(model: Any, language: str = "fi") -> Callable[[np.ndarray], list[dict[str, Any]]]:
-    """faster-whisper captions. Non-English speech is translated to English."""
-    task = "transcribe" if language == "en" else "translate"
+def whisper_captions(model: Any, language: str = "fi", translate: bool = True) -> Callable[[np.ndarray], list[dict[str, Any]]]:
+    """faster-whisper captions. Non-English speech is translated to English unless translate is off."""
+    from .speech_languages import wants_translate
+
+    task = "translate" if wants_translate(language, translate) else "transcribe"
 
     def run(audio: np.ndarray) -> list[dict[str, Any]]:
         segs, _ = model.transcribe(

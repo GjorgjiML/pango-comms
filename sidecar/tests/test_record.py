@@ -79,3 +79,15 @@ def test_mux_writes_two_labelled_audio_tracks(tmp_path: Path):
     labels = [t.get("label") for t in info["audioTracks"]]
     assert labels == ["game", "comms"]
     assert len(info["audioTracks"]) == 2
+
+
+def test_record_translate_flag_defaults_on_and_can_be_disabled():
+    from pango_sidecar.pipeline.speech_languages import wants_translate
+
+    assert record.translate_requested({}) is True
+    assert record.translate_requested({"translate": None}) is True
+    assert record.translate_requested({"translate": False}) is False
+    assert record.translate_requested({"translate": True}) is True
+    assert wants_translate("fi", record.translate_requested({})) is True
+    assert wants_translate("fi", record.translate_requested({"translate": False})) is False
+    assert wants_translate("en", record.translate_requested({"translate": True})) is False

@@ -237,6 +237,8 @@ def _transcribe(
 
         todo = [w for w in windows if str(w.round) not in done]
         language = options.get("language") or "en"
+        # translate omitted means off for analyze, which is the existing review behaviour.
+        # Recordings send translate explicitly, including false to keep the spoken language.
         translate = bool(options.get("translate")) and language != "en"
         if not translate:
             asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx, on_round,

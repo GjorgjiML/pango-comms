@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pango/const/maps.dart';
 import 'package:pango/const/settings.dart';
+import 'package:pango/pango/assets/pango_settings.dart';
 import 'package:pango/pango/match_review/match_review_screen.dart';
 import 'package:pango/pango/match_review/match_review_session.dart';
 import 'package:pango/pango/model/analysis.dart';
@@ -24,9 +25,12 @@ import 'package:pango/widgets/window_chrome.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 class RecordMatchSetup extends ConsumerStatefulWidget {
-  const RecordMatchSetup({super.key, this.overlay});
+  const RecordMatchSetup({super.key, this.overlay, this.settingsRoot});
 
   final OverlayChannel? overlay;
+
+  /// Settings folder override, used by tests so they don't touch the real file.
+  final String? settingsRoot;
 
   static Route<void> route() => PageRouteBuilder<void>(
         pageBuilder: (_, __, ___) => const RecordMatchSetup(),
@@ -45,6 +49,8 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
   RoundSide? _side;
   String? _deviceId;
   SpeechLanguage _language = speechLanguageByCode('fi');
+  bool _translateToEnglish = true;
+  bool _showLiveCaptions = true;
   final _name = TextEditingController();
   Map<String, dynamic>? _sources;
   String? _error;
@@ -63,7 +69,26 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
     _overlay.onAction = (action) {
       if (action == 'stop') unawaited(_stop());
     };
+    _loadPrefs();
     unawaited(_loadSources());
+  }
+
+  void _loadPrefs() {
+    final settings = PangoSettings.load(root: widget.settingsRoot);
+    _translateToEnglish = settings.translateToEnglish;
+    _showLiveCaptions = settings.showLiveCaptions;
+    _language = speechLanguageByCode(settings.spokenLanguage);
+  }
+
+  Future<void> _savePrefs() async {
+    final current = PangoSettings.load(root: widget.settingsRoot);
+    await current
+        .copyWith(
+          translateToEnglish: _translateToEnglish,
+          showLiveCaptions: _showLiveCaptions,
+          spokenLanguage: _language.code,
+        )
+        .save(root: widget.settingsRoot);
   }
 
   @override
@@ -101,6 +126,7 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
     });
     try {
       await _overlay.show();
+      await _overlay.setCaptionsVisible(_showLiveCaptions);
       await _overlay.setStatus(PangoStrings.recordingNow);
     } catch (_) {
       // Overlay is Windows-only; recording still runs without it.
@@ -111,9 +137,13 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
       'startingSide': side.name,
       if (_deviceId != null) 'gameDeviceId': _deviceId,
       if (discord.isNotEmpty) 'commsPid': (discord.first as Map)['pid'],
-      'liveCaptions': true,
+      'liveCaptions': _showLiveCaptions,
       'allowDownload': true,
       'language': _language.code,
+      'translate': shouldTranslateToEnglish(
+        _language.code,
+        translate: _translateToEnglish,
+      ),
       if (_name.text.trim().isNotEmpty) 'name': _name.text.trim(),
     });
     await for (final event in req.events) {
@@ -205,7 +235,10 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
         asrPreset: 'accurate',
         allowDownload: true,
         language: _language.code,
-        translate: _language.translateToEnglish,
+        translate: shouldTranslateToEnglish(
+          _language.code,
+          translate: _translateToEnglish,
+        ),
       ),
       durationMs: durationMs,
     );
@@ -252,7 +285,11 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
                     Text(PangoStrings.recordHint,
                         style: TextStyle(color: theme.mutedForeground)),
                     const SizedBox(height: 8),
-                    Text(PangoStrings.finnishCaptions,
+                    Text(
+                        shouldTranslateToEnglish(_language.code,
+                                translate: _translateToEnglish)
+                            ? PangoStrings.finnishCaptions
+                            : PangoStrings.originalCaptions,
                         style: TextStyle(color: theme.mutedForeground)),
                     const SizedBox(height: 24),
                     const Text(PangoStrings.recordingName),
@@ -282,11 +319,58 @@ class _RecordMatchSetupState extends ConsumerState<RecordMatchSetup> {
                           : (language) {
                               if (language != null) {
                                 setState(() => _language = language);
+                                unawaited(_savePrefs());
                               }
                             },
                     ),
                     const SizedBox(height: 6),
-                    Text(PangoStrings.spokenLanguageHint,
+                    Text(
+                        shouldTranslateToEnglish(_language.code,
+                                translate: _translateToEnglish)
+                            ? PangoStrings.spokenLanguageHint
+                            : PangoStrings.spokenLanguageOriginalHint,
+                        style: TextStyle(color: theme.mutedForeground)),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Expanded(
+                            child: Text(PangoStrings.translateToEnglish)),
+                        ShadSwitch(
+                          key: const ValueKey('pango-record-translate'),
+                          value: _translateToEnglish,
+                          enabled: !_recording,
+                          onChanged: _recording
+                              ? null
+                              : (on) {
+                                  setState(() => _translateToEnglish = on);
+                                  unawaited(_savePrefs());
+                                },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(PangoStrings.translateToEnglishHint,
+                        style: TextStyle(color: theme.mutedForeground)),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Expanded(
+                            child: Text(PangoStrings.showLiveCaptions)),
+                        ShadSwitch(
+                          key: const ValueKey('pango-record-live-captions'),
+                          value: _showLiveCaptions,
+                          enabled: !_recording,
+                          onChanged: _recording
+                              ? null
+                              : (on) {
+                                  setState(() => _showLiveCaptions = on);
+                                  unawaited(_savePrefs());
+                                },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(PangoStrings.showLiveCaptionsHint,
                         style: TextStyle(color: theme.mutedForeground)),
                     const SizedBox(height: 16),
                     const Text(PangoStrings.map),

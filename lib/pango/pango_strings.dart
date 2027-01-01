@@ -18,6 +18,14 @@ abstract final class PangoStrings {
   static const spokenLanguage = 'Spoken language';
   static const spokenLanguageHint =
       'Captions and the review transcript are English. English speech is kept as spoken.';
+  static const spokenLanguageOriginalHint =
+      'Captions and the review transcript stay in the spoken language.';
+  static const translateToEnglish = 'Translate to English';
+  static const translateToEnglishHint =
+      'On by default. Turn off to keep captions and the review transcript in the spoken language.';
+  static const showLiveCaptions = 'Show live captions';
+  static const showLiveCaptionsHint =
+      'Turn off to hide the caption overlay while recording. The recording strip stays.';
   static const desktopAudio = 'Desktop audio';
   static const commsSource = 'Comms';
   static const discordFound = 'Discord';
@@ -29,6 +37,8 @@ abstract final class PangoStrings {
   static const pickSide = 'Pick attack or defense';
   static const finnishCaptions =
       'Speech is shown as English on the overlay. The review transcript is translated the same way.';
+  static const originalCaptions =
+      'Speech is shown in the spoken language on the overlay. The review transcript stays in that language.';
   static const gameAudioSilent = 'Desktop audio is silent';
   static const commsSilent = 'No Discord audio yet';
   static const title = 'Match Review';

@@ -12,6 +12,11 @@ class SpeechLanguage {
   bool get translateToEnglish => code != 'en';
 }
 
+/// Translate only when the user left translation on and the speech is not English.
+bool shouldTranslateToEnglish(String language, {bool translate = true}) =>
+    translate && language != 'en';
+
+
 /// English and Finnish first, then the rest of Whisper's list by name.
 const speechLanguages = <SpeechLanguage>[
   SpeechLanguage('en', 'English'),

@@ -24,6 +24,10 @@ class OverlayChannel {
 
   Future<void> hide() => _channel.invokeMethod<void>('hide');
 
+  /// Hides or shows the caption window. The recording strip stays visible.
+  Future<void> setCaptionsVisible(bool visible) =>
+      _channel.invokeMethod<void>('setCaptionsVisible', {'visible': visible});
+
   Future<void> setStatus(String status) =>
       _channel.invokeMethod<void>('setStatus', {'status': status});
 

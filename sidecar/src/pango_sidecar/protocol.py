@@ -316,6 +316,8 @@ def _list_capture_sources(_params: dict[str, Any], _ctx: Context) -> dict[str, A
 
 @method("record_start")
 def _record_start(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
+    # translate defaults to true when omitted, matching older clients.
+    # liveCaptions defaults to true when omitted.
     from .pipeline import record
 
     return record.record_start(params, ctx)

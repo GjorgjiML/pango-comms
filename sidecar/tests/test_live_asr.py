@@ -65,3 +65,32 @@ def test_whisper_captions_transcribe_english_and_translate_swedish():
     live_asr.whisper_captions(Fake(), "sv")(np.zeros(1600, dtype=np.float32))
     assert calls[0]["language"] == "en" and calls[0]["task"] == "transcribe"
     assert calls[1]["language"] == "sv" and calls[1]["task"] == "translate"
+
+
+def test_whisper_captions_can_keep_the_spoken_language():
+    calls = []
+
+    class Fake:
+        def transcribe(self, audio, **kw):
+            calls.append(kw)
+            seg = type("S", (), {"text": " kaanto B", "start": 0.0, "end": 0.4, "avg_logprob": -0.2})()
+            return iter([seg]), None
+
+    live_asr.whisper_captions(Fake(), "fi", translate=False)(np.zeros(1600, dtype=np.float32))
+    live_asr.whisper_captions(Fake(), "sv", translate=True)(np.zeros(1600, dtype=np.float32))
+    live_asr.whisper_captions(Fake(), "en", translate=False)(np.zeros(1600, dtype=np.float32))
+    assert calls[0]["language"] == "fi" and calls[0]["task"] == "transcribe"
+    assert calls[1]["language"] == "sv" and calls[1]["task"] == "translate"
+    assert calls[2]["language"] == "en" and calls[2]["task"] == "transcribe"
+
+
+def test_missing_translate_still_translates_non_english():
+    calls = []
+
+    class Fake:
+        def transcribe(self, audio, **kw):
+            calls.append(kw)
+            return iter(()), None
+
+    live_asr.whisper_captions(Fake(), "fi")(np.zeros(1600, dtype=np.float32))
+    assert calls[0]["task"] == "translate"

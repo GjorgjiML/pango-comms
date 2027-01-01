@@ -98,6 +98,17 @@ def list_capture_sources(_params: dict[str, Any] | None = None) -> dict[str, Any
     return capture_sources.list_sources()
 
 
+
+def translate_requested(params: dict[str, Any]) -> bool:
+    """Whether live captions should be translated to English.
+
+    A missing flag keeps the current behaviour: translate non-English speech.
+    """
+    if "translate" not in params or params.get("translate") is None:
+        return True
+    return bool(params.get("translate"))
+
+
 def record_start(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
     global _running
     if not params.get("map"):
@@ -163,8 +174,10 @@ def _run_session(params: dict[str, Any], ctx: Context, sources: dict[str, Any],
         model, warn = live_asr.load_live_model(bool(params.get("allowDownload")))
         if warn:
             warnings.append(warn)
+        # Missing translate keeps the current behaviour: non-English speech becomes English.
+        translate = translate_requested(params)
         translator = live_asr.LiveTranslator(
-            live_asr.whisper_captions(model, language) if model else None)
+            live_asr.whisper_captions(model, language, translate=translate) if model else None)
         live = translator
 
     try:
@@ -238,6 +251,7 @@ def _run_session(params: dict[str, Any], ctx: Context, sources: dict[str, Any],
         "map": params["map"],
         "startingSide": params["startingSide"],
         "language": language,
+        "translate": translate_requested(params),
         "name": out_path.stem,
         "warnings": warnings,
         "captions": len(captions_q),

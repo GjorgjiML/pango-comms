@@ -174,6 +174,16 @@ void FlutterWindow::HandleOverlayCall(
     result->Success();
     return;
   }
+  if (call.method_name() == "setCaptionsVisible" && args) {
+    auto it = args->find(flutter::EncodableValue("visible"));
+    if (it != args->end()) {
+      if (const auto* visible = std::get_if<bool>(&it->second)) {
+        overlay_.SetCaptionsVisible(*visible);
+      }
+    }
+    result->Success();
+    return;
+  }
   if (call.method_name() == "setStatus" && args) {
     auto it = args->find(flutter::EncodableValue("status"));
     if (it != args->end()) {

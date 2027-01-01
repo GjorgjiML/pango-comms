@@ -1,7 +1,8 @@
 # AGENTS.md — Pango Comms
 
 You are building **Pango Comms**: a standalone Windows desktop app for local VOD and comms review.
-The home screen is the video library. Opening a video shows rounds, round scores, scrubber marks,
+The home screen is the video library. Record a match captures the game, desktop audio and Discord,
+and can show the chosen spoken language as English captions. Opening a video shows rounds, round scores, scrubber marks,
 and the transcript. Product + technical truth lives in [`SPEC.md`](SPEC.md).
 
 Owner: Gjorgji (GitHub `GjorgjiML`). Upstream author: Dara Adedeji. Upstream's own agent guide is preserved

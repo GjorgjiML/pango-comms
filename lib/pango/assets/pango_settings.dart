@@ -18,6 +18,9 @@ class PangoSettings {
     this.autoDownload = false,
     this.llmFamily = 'qwen',
     this.weakRoundScore = 50,
+    this.translateToEnglish = true,
+    this.showLiveCaptions = true,
+    this.spokenLanguage = 'fi',
   });
 
   factory PangoSettings.fromJson(Map<String, dynamic> json) => PangoSettings(
@@ -27,6 +30,11 @@ class PangoSettings {
             ? json['llmFamily'] as String
             : 'qwen',
         weakRoundScore: (json['weakRoundScore'] as num?)?.toInt() ?? 50,
+        translateToEnglish: json['translateToEnglish'] != false,
+        showLiveCaptions: json['showLiveCaptions'] != false,
+        spokenLanguage: json['spokenLanguage'] is String
+            ? json['spokenLanguage'] as String
+            : 'fi',
       );
 
   /// Where models and tools go; null means the local folder.
@@ -37,11 +45,24 @@ class PangoSettings {
   /// Rounds scoring under this are marked red on the comms dashboard.
   final int weakRoundScore;
 
+  /// Live captions and the review transcript are translated to English.
+  /// On by default. Off keeps the spoken language.
+  final bool translateToEnglish;
+
+  /// Show the live caption overlay while recording. The recording strip stays.
+  final bool showLiveCaptions;
+
+  /// Last spoken language chosen for a recording.
+  final String spokenLanguage;
+
   Map<String, dynamic> toJson() => {
         'storageDir': storageDir,
         'autoDownload': autoDownload,
         'llmFamily': llmFamily,
         'weakRoundScore': weakRoundScore,
+        'translateToEnglish': translateToEnglish,
+        'showLiveCaptions': showLiveCaptions,
+        'spokenLanguage': spokenLanguage,
       };
 
   PangoSettings copyWith({
@@ -49,12 +70,18 @@ class PangoSettings {
     bool? autoDownload,
     String? llmFamily,
     int? weakRoundScore,
+    bool? translateToEnglish,
+    bool? showLiveCaptions,
+    String? spokenLanguage,
   }) =>
       PangoSettings(
         storageDir: storageDir ?? this.storageDir,
         autoDownload: autoDownload ?? this.autoDownload,
         llmFamily: llmFamily ?? this.llmFamily,
         weakRoundScore: weakRoundScore ?? this.weakRoundScore,
+        translateToEnglish: translateToEnglish ?? this.translateToEnglish,
+        showLiveCaptions: showLiveCaptions ?? this.showLiveCaptions,
+        spokenLanguage: spokenLanguage ?? this.spokenLanguage,
       );
 
   /// %LOCALAPPDATA%\IcarusPango, where analyses, voices and the token live.
