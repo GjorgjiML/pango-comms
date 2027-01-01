@@ -130,8 +130,11 @@ def playback_devices() -> list[dict[str, Any]]:
 
 def _default_id(enumerator: c_void_p) -> str | None:
     device = c_void_p()
-    hr = _vtbl(enumerator, 4, HRESULT, ctypes.c_int, ctypes.c_int, POINTER(c_void_p))(
-        enumerator, eRender, eConsole, byref(device))
+    try:
+        hr = _vtbl(enumerator, 4, HRESULT, ctypes.c_int, ctypes.c_int, POINTER(c_void_p))(
+            enumerator, eRender, eConsole, byref(device))
+    except OSError:
+        return None
     if hr < 0:
         return None
     try:
