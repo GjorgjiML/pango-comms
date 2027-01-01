@@ -31,7 +31,7 @@ void main() {
 
   testWidgets('a new VOD: probe, form, Analyze, stages, then the review',
       (tester) async {
-    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.physicalSize = const Size(1600, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final dir = Directory.systemTemp.createTempSync('pango-setup-');
@@ -138,7 +138,7 @@ void main() {
 
   testWidgets('a folder side arrives selected, and the players stay on screen',
       (tester) async {
-    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.physicalSize = const Size(1600, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final dir = Directory.systemTemp.createTempSync('pango-setup-side-');

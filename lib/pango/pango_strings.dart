@@ -30,6 +30,8 @@ abstract final class PangoStrings {
   static const liveEngineAuto = 'Auto (GPU when available)';
   static const liveEngineGpu = 'GPU';
   static const liveEngineCpu = 'CPU (fast)';
+  static const reanalyze = 'Re-analyze';
+  static const reanalyzeTooltip = 'Re-run transcription and comms analysis with new language or translation settings';
   static const captureSource = 'Video source';
   static const valorantWindowFound = 'VALORANT window';
   static const valorantWindowMissing =

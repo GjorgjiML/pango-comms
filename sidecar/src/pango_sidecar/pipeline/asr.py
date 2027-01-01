@@ -221,6 +221,7 @@ def cuda_available() -> bool:
     radeon = rocm.card()
     if radeon is not None:
         return rocm.check(radeon).ok
+    register_cuda_dlls()
     try:
         import ctranslate2
     except ImportError:
@@ -379,6 +380,37 @@ def apply_corrections(segments: list[dict], corrector: Corrector) -> list[dict]:
         fixed = corrector.correct(basis)
         out.append({**s, "text": fixed.text, "corrections": [c.to_json() for c in fixed.corrections]})
     return out
+
+
+def detect_language(model: Any, samples: np.ndarray, *, max_s: float = 30.0) -> str:
+    """Detect the dominant spoken language in mono 16 kHz audio, defaulting to 'en'."""
+    if samples.size == 0:
+        return "en"
+    window = int(max_s * SAMPLE_RATE)
+    # Pick the loudest 30 s window so intro silence doesn't fool language detection.
+    if samples.size <= window:
+        snippet = samples
+    else:
+        step = max(1, window // 2)
+        best_i, best_rms = 0, -1.0
+        for i in range(0, samples.size - window + 1, step):
+            seg = samples[i:i + window]
+            rms = float(np.sqrt(np.mean(np.square(seg))))
+            if rms > best_rms:
+                best_rms, best_i = rms, i
+        snippet = samples[best_i:best_i + window]
+    try:
+        _segs, info = model.transcribe(
+            snippet, language=None, task="transcribe", beam_size=1, vad_filter=True,
+            condition_on_previous_text=False, word_timestamps=False,
+        )
+        lang = getattr(info, "language", None)
+        prob = float(getattr(info, "language_probability", 0.0) or 0.0)
+        if isinstance(lang, str) and lang and prob >= 0.35:
+            return lang.strip().lower()
+    except Exception:  # noqa: BLE001
+        pass
+    return "en"
 
 
 def transcribe(model: Any, preset: Preset, samples: np.ndarray, windows: list[Window], prompt: str, hotwords: str,

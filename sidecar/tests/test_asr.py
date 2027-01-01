@@ -174,3 +174,26 @@ def test_pinned_models_are_hash_checked():
         assert len(spec.revision) == 40
         weights = [f for f in spec.files if f.name == "model.bin"]
         assert weights and len(weights[0].sha256 or "") == 64
+
+
+def test_detect_language_picks_detected_code():
+    class Fake:
+        def transcribe(self, audio, **kw):
+            assert kw["language"] is None
+            info = type("I", (), {"language": "fi", "language_probability": 0.91})()
+            return iter(()), info
+
+    assert asr.detect_language(Fake(), np.full(16000, 0.1, dtype=np.float32)) == "fi"
+
+
+def test_with_english_keeps_english_in_text_and_original_in_raw_text():
+    from pango_sidecar.pipeline.run import _with_english
+
+    orig = [{"vodStartMs": 0, "vodEndMs": 1500, "text": "kaksi A", "rawText": "kaksi A"}]
+    eng = [
+        {"vodStartMs": 0, "vodEndMs": 1500, "text": "two A", "rawText": "two A"},
+        {"vodStartMs": 1600, "vodEndMs": 2600, "text": "rotate now", "rawText": "rotate now"},
+    ]
+    merged = _with_english(orig, eng)
+    assert [m["text"] for m in merged] == ["two A", "rotate now"]
+    assert merged[0]["rawText"] == "kaksi A"

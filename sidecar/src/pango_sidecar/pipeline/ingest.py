@@ -132,6 +132,10 @@ def probe(path: str) -> dict[str, Any]:
         num, den = video["avg_frame_rate"].split("/")
         fps = float(num) / float(den) if float(den) else None
     duration_s = float(info["format"].get("duration") or 0) or _last_packet_s(p)
+    tags = {str(k).lower(): str(v) for k, v in (info.get("format", {}).get("tags") or {}).items()}
+    rec_lang = tags.get("pango_language") or None
+    rec_tr_raw = tags.get("pango_translate")
+    rec_tr = None if rec_tr_raw is None else rec_tr_raw.strip().lower() not in ("false", "0", "no")
     return {
         "path": str(p),
         "id": vod_id(p),
@@ -141,6 +145,8 @@ def probe(path: str) -> dict[str, Any]:
         "height": video.get("height"),
         "fps": fps,
         "videoCodec": video.get("codec_name"),
+        **({"recordingLanguage": rec_lang} if rec_lang else {}),
+        **({"recordingTranslate": rec_tr} if rec_tr is not None else {}),
         "audioTracks": [
             {"index": i, "codec": s.get("codec_name"), "channels": s.get("channels"),
              "label": (s.get("tags") or {}).get("title")}

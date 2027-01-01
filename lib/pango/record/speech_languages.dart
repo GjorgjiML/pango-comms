@@ -18,6 +18,21 @@ bool shouldTranslateToEnglish(String language, {bool translate = true}) =>
 
 
 /// English and Finnish first, then the rest of Whisper's list by name.
+const autoSpeechLanguage = SpeechLanguage('auto', 'Auto-detect');
+
+List<SpeechLanguage> get reviewSpeechLanguages => <SpeechLanguage>[
+      autoSpeechLanguage,
+      ...speechLanguages,
+    ];
+
+SpeechLanguage reviewSpeechLanguageByCode(String? code) {
+  if (code == null || code.isEmpty || code == 'auto') return autoSpeechLanguage;
+  return speechLanguages.firstWhere(
+    (l) => l.code == code,
+    orElse: () => autoSpeechLanguage,
+  );
+}
+
 const speechLanguages = <SpeechLanguage>[
   SpeechLanguage('en', 'English'),
   SpeechLanguage('fi', 'Finnish'),

@@ -16,6 +16,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pango/const/maps.dart';
 import 'package:pango/const/settings.dart';
 import 'package:pango/pango/assets/downloads_pill.dart';
+import 'package:pango/pango/assets/pango_settings.dart';
+import 'package:pango/pango/record/speech_languages.dart';
 import 'package:pango/pango/match_review/match_review_screen.dart';
 import 'package:pango/pango/match_review/match_review_session.dart';
 import 'package:pango/pango/match_review/vod_player.dart';
@@ -66,6 +68,8 @@ class MatchReviewSetup extends ConsumerStatefulWidget {
     this.folderId,
     this.libraryHome,
     this.playerFactory,
+    this.forceReanalyze = false,
+    this.initialMap,
   });
 
   final String? initialPath;
@@ -84,6 +88,8 @@ class MatchReviewSetup extends ConsumerStatefulWidget {
   /// Folder index and video copies. Null uses the local Icarus Pango folder.
   final String? libraryHome;
   final VodPlayerFactory? playerFactory;
+  final bool forceReanalyze;
+  final String? initialMap;
 
   static Route<void> route({
     String? initialPath,
@@ -92,6 +98,8 @@ class MatchReviewSetup extends ConsumerStatefulWidget {
     List<String> teamPlayers = const [],
     String? folderId,
     String? libraryHome,
+    bool forceReanalyze = false,
+    String? initialMap,
   }) =>
       PageRouteBuilder<void>(
         pageBuilder: (_, __, ___) => MatchReviewSetup(
@@ -101,6 +109,8 @@ class MatchReviewSetup extends ConsumerStatefulWidget {
           teamPlayers: teamPlayers,
           folderId: folderId,
           libraryHome: libraryHome,
+          forceReanalyze: forceReanalyze,
+          initialMap: initialMap,
         ),
         transitionDuration: const Duration(milliseconds: 200),
         reverseTransitionDuration: const Duration(milliseconds: 150),
@@ -122,6 +132,8 @@ class _MatchReviewSetupState extends ConsumerState<MatchReviewSetup> {
   int? _track;
   RoundSide? _side;
   String _preset = 'accurate';
+  SpeechLanguage _language = autoSpeechLanguage;
+  bool _translateToEnglish = true;
   bool _dragging = false;
   MatchReviewSession? _session;
 
@@ -129,6 +141,8 @@ class _MatchReviewSetupState extends ConsumerState<MatchReviewSetup> {
   void initState() {
     super.initState();
     _side = widget.initialSide;
+    final saved = PangoSettings.load();
+    _translateToEnglish = saved.translateToEnglish;
     final initial = widget.initialPath;
     if (initial != null) unawaited(_load(initial));
   }
@@ -181,14 +195,16 @@ class _MatchReviewSetupState extends ConsumerState<MatchReviewSetup> {
     });
     final vodId = await _keepLocal(path);
     try {
-      try {
-        final cached = await loadCachedAnalysis(path, vodId: vodId);
-        if (cached != null && mounted) {
-          _open(MatchReviewSession.fromAnalysis(path, cached));
-          return;
+      if (!widget.forceReanalyze) {
+        try {
+          final cached = await loadCachedAnalysis(path, vodId: vodId);
+          if (cached != null && mounted) {
+            _open(MatchReviewSession.fromAnalysis(path, cached));
+            return;
+          }
+        } on UnsupportedAnalysisVersion catch (e) {
+          _error = e.userMessage;
         }
-      } on UnsupportedAnalysisVersion catch (e) {
-        _error = e.userMessage;
       }
       final probe = await _client.call('probe_vod', {'path': path});
       final model = await _client.call('model_status', {'preset': _preset});
@@ -196,15 +212,28 @@ class _MatchReviewSetupState extends ConsumerState<MatchReviewSetup> {
       setState(() {
         _probe = probe;
         _model = model;
-        _map = guessMap(path);
+        _map = _mapFromName(widget.initialMap) ?? guessMap(path);
         final tracks = (probe['audioTracks'] as List?) ?? const [];
         _track = tracks.length == 1 ? 0 : null;
+        final recLang = probe['recordingLanguage'] as String?;
+        if (recLang != null && recLang.isNotEmpty) {
+          _language = reviewSpeechLanguageByCode(recLang);
+        }
+        if (probe['recordingTranslate'] is bool) {
+          _translateToEnglish = probe['recordingTranslate'] as bool;
+        }
       });
     } on SidecarFailure catch (e) {
       if (mounted) setState(() => _error = e.userMessage);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
+  }
+
+  MapValue? _mapFromName(String? name) {
+    if (name == null || name.isEmpty) return null;
+    final lower = name.toLowerCase();
+    return MapValue.values.where((m) => m.name.toLowerCase() == lower).firstOrNull;
   }
 
   Future<void> _setPreset(String preset) async {
@@ -229,6 +258,11 @@ class _MatchReviewSetupState extends ConsumerState<MatchReviewSetup> {
         startingSide: _side,
         asrPreset: _preset,
         allowDownload: true,
+        language: _language.code,
+        translate: shouldTranslateToEnglish(
+          _language.code,
+          translate: _translateToEnglish,
+        ),
       ),
       durationMs: (_probe?['durationMs'] as num?)?.toInt() ?? 0,
       playbackCopyReason: _probe?['proxyReason'] as String?,
@@ -414,6 +448,39 @@ class _MatchReviewSetupState extends ConsumerState<MatchReviewSetup> {
         ),
         const SizedBox(height: 6),
         Text(PangoStrings.startingSideHint, style: muted),
+        const SizedBox(height: 16),
+        const _Label(PangoStrings.spokenLanguage),
+        ShadSelect<SpeechLanguage>(
+          key: const ValueKey('pango-review-language'),
+          initialValue: _language,
+          minWidth: 472,
+          options: [
+            for (final lang in reviewSpeechLanguages)
+              ShadOption(value: lang, child: Text(lang.label)),
+          ],
+          selectedOptionBuilder: (context, lang) => Text(lang.label),
+          onChanged: (lang) {
+            if (lang != null) setState(() => _language = lang);
+          },
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            const Expanded(child: Text(PangoStrings.translateToEnglish)),
+            ShadSwitch(
+              key: const ValueKey('pango-review-translate'),
+              value: _translateToEnglish,
+              onChanged: (on) => setState(() => _translateToEnglish = on),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          shouldTranslateToEnglish(_language.code, translate: _translateToEnglish)
+              ? PangoStrings.spokenLanguageHint
+              : PangoStrings.spokenLanguageOriginalHint,
+          style: muted,
+        ),
         if (cuda) ...[
           const SizedBox(height: 16),
           const _Label(PangoStrings.transcription),

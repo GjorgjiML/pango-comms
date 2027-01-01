@@ -201,6 +201,7 @@ def _transcribe(
                 "windows": [w.__dict__ for w in windows],
                 "language": options.get("language") or "en",
                 "translate": bool(options.get("translate")),
+                "translateVersion": 2,
             }
         )
 
@@ -236,26 +237,31 @@ def _transcribe(
             ctx.emit("segments", round=round_index, segments=asr.apply_corrections(segs, corrector))
 
         todo = [w for w in windows if str(w.round) not in done]
-        language = options.get("language") or "en"
+        req_lang = options.get("language") or "en"
+        language = asr.detect_language(model, samples) if req_lang == "auto" else req_lang
         # translate omitted means off for analyze, which is the existing review behaviour.
-        # Recordings send translate explicitly, including false to keep the spoken language.
+        # Recordings and Review setup send translate explicitly, including false to keep the spoken language.
         translate = bool(options.get("translate")) and language != "en"
         if not translate:
             asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx, on_round,
                            language=language, task="transcribe")
             return done
-        finnish: dict[int, list[dict]] = {}
+        original: dict[int, list[dict]] = {}
         english: dict[int, list[dict]] = {}
         asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx,
-                       lambda r, s: finnish.__setitem__(r, s), language=language, task="transcribe")
+                       lambda r, s: original.__setitem__(r, s), language=language, task="transcribe")
         asr.transcribe(model, used, samples, todo, prompt, hotwords, ctx,
                        lambda r, s: english.__setitem__(r, s), language=language, task="translate")
         for w in todo:
-            on_round(w.round, _with_english(finnish.get(w.round, []), english.get(w.round, [])))
+            on_round(w.round, _with_english(original.get(w.round, []), english.get(w.round, [])))
         return done
 
+    req_preset = options.get("asrPreset", "accurate")
+    # large-v3-turbo's pruned 4-layer decoder is not trained for task="translate"; use large-v3 when translating.
+    if req_preset == "fast" and bool(options.get("translate")) and (options.get("language") or "en") != "en":
+        req_preset = "accurate"
     model, used, warnings = asr.load_model(
-        preset_name="cpu" if gave_up else options.get("asrPreset", "accurate"),
+        preset_name="cpu" if gave_up else req_preset,
         ctx=ctx,
         allow_download=allow_download,
     )
@@ -277,16 +283,18 @@ def _transcribe(
     return segs, used.model, warnings
 
 
-def _with_english(finnish: list[dict], english: list[dict]) -> list[dict]:
-    """Keep the Finnish line as rawText and put the English translation in text."""
+def _with_english(original: list[dict], english: list[dict]) -> list[dict]:
+    """Put the English translation in text and keep the overlapping original-language line in rawText."""
+    if not english:
+        return list(original)
     out = []
-    for i, src in enumerate(finnish):
-        match = english[i] if i < len(english) else None
-        if match is None:
-            mid = (src["vodStartMs"] + src["vodEndMs"]) // 2
-            match = next((e for e in english if e["vodStartMs"] <= mid <= e["vodEndMs"]), None)
-        text = (match or src)["text"]
-        out.append({**src, "text": text, "rawText": src.get("rawText") or src["text"]})
+    for i, eng in enumerate(english):
+        mid = (eng["vodStartMs"] + eng["vodEndMs"]) // 2
+        src = next((s for s in original if s["vodStartMs"] <= mid <= s["vodEndMs"]), None)
+        if src is None and i < len(original):
+            src = original[i]
+        raw_text = (src.get("rawText") or src["text"]) if src is not None else eng["text"]
+        out.append({**eng, "text": eng["text"], "rawText": raw_text})
     return out
 
 
@@ -305,15 +313,22 @@ def analyze(params: dict[str, Any], ctx: Context) -> dict[str, Any]:
     agents = params.get("agents") or None
     from .speech_languages import normalize_language
 
-    try:
-        language = normalize_language(options.get("language"), default="en")
-    except ValueError:
-        raise SidecarError("BAD_PARAMS", f"language {options.get('language')!r}",
-                           "Pick a language Whisper can hear.") from None
-    options = {**options, "language": language}
-
     ctx.progress("ingest", 0.0, "Reading the video")
     info = ingest.probe(vod_path)
+    raw_lang = options.get("language")
+    if raw_lang is None and info.get("recordingLanguage"):
+        raw_lang = info["recordingLanguage"]
+    raw_translate = options.get("translate")
+    if raw_translate is None and info.get("recordingTranslate") is not None:
+        raw_translate = bool(info["recordingTranslate"])
+    try:
+        language = normalize_language(raw_lang, default="en", allow_auto=True)
+    except ValueError:
+        raise SidecarError("BAD_PARAMS", f"language {raw_lang!r}",
+                           "Pick a language Whisper can hear.") from None
+    options = {**options, "language": language}
+    if raw_translate is not None:
+        options["translate"] = bool(raw_translate)
     root = Path(params["cacheDir"]) if params.get("cacheDir") else None
     cache = ingest.cache_dir(info["id"], root)
     if info["durationMs"] <= 0:

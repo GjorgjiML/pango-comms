@@ -92,12 +92,19 @@ def video_args(window: dict[str, Any] | None) -> list[str]:
     return ["-f", "lavfi", "-i", src]
 
 
-def mux_args(video: Path, game_wav: Path, comms_wav: Path, out: Path) -> list[str]:
+def mux_args(video: Path, game_wav: Path, comms_wav: Path, out: Path, *,
+             language: str | None = None, translate: bool | None = None) -> list[str]:
+    meta: list[str] = []
+    if language:
+        meta += ["-metadata", f"pango_language={language}"]
+    if translate is not None:
+        meta += ["-metadata", f"pango_translate={'true' if translate else 'false'}"]
     return [
         "-i", str(video), "-i", str(game_wav), "-i", str(comms_wav),
         "-map", "0:v:0", "-map", "1:a:0", "-map", "2:a:0",
         "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
         "-metadata:s:a:0", "title=game", "-metadata:s:a:1", "title=comms",
+        *meta,
         "-shortest", str(out),
     ]
 
@@ -259,7 +266,7 @@ def _run_session(params: dict[str, Any], ctx: Context, sources: dict[str, Any],
         raise SidecarError("RECORD_FAILED", "video file missing", "The game video wasn't written.")
     game.close_wav()
     comms_writer.close_wav()
-    ingest.run_ffmpeg(mux_args(video_path, game_wav, comms_wav, out_path), ctx)
+    ingest.run_ffmpeg(mux_args(video_path, game_wav, comms_wav, out_path, language=language, translate=translate_requested(params)), ctx)
     info = ingest.probe(str(out_path))
     duration_ms = info["durationMs"] or int((time.monotonic() - started) * 1000)
     fps = info.get("fps") or FPS

@@ -18,8 +18,10 @@ WHISPER_LANGUAGES = frozenset({
 })
 
 
-def normalize_language(code: str | None, default: str = "en") -> str:
+def normalize_language(code: str | None, default: str = "en", *, allow_auto: bool = False) -> str:
     value = (code or default).strip().lower()
+    if allow_auto and value == "auto":
+        return "auto"
     if value not in WHISPER_LANGUAGES:
         raise ValueError(value)
     return value

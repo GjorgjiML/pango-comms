@@ -18,6 +18,7 @@ import 'package:pango/pango/comms/comms_moments.dart';
 import 'package:pango/pango/comms/comms_structure.dart';
 import 'package:pango/pango/comms/comms_focus.dart';
 import 'package:pango/pango/match_review/match_review_session.dart';
+import 'package:pango/pango/match_review/match_review_setup.dart';
 import 'package:pango/pango/match_review/vod_history_refresh.dart';
 import 'package:pango/pango/match_review/vod_player.dart';
 import 'package:pango/pango/model/analysis.dart';
@@ -173,7 +174,19 @@ class _MatchReviewScreenState extends State<MatchReviewScreen> {
         onKeyEvent: _onKey,
         child: Column(
           children: [
-            _ReviewStrip(map: _session.map),
+            _ReviewStrip(
+              map: _session.map,
+              onReanalyze: _session.running
+                  ? null
+                  : () => Navigator.pushReplacement(
+                        context,
+                        MatchReviewSetup.route(
+                          initialPath: _session.vodPath,
+                          forceReanalyze: true,
+                          initialMap: _session.map,
+                        ),
+                      ),
+            ),
             if (_session.running || _session.failure != null)
               RunBanner(session: _session),
             Expanded(
@@ -291,9 +304,10 @@ class _Panel extends StatelessWidget {
 }
 
 class _ReviewStrip extends StatelessWidget {
-  const _ReviewStrip({required this.map});
+  const _ReviewStrip({required this.map, this.onReanalyze});
 
   final String map;
+  final VoidCallback? onReanalyze;
 
   @override
   Widget build(BuildContext context) {
@@ -318,6 +332,19 @@ class _ReviewStrip extends StatelessWidget {
               ),
               const PangoWordmark(),
               const Expanded(child: WindowDragArea(child: SizedBox.expand())),
+              if (onReanalyze != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Tooltip(
+                    message: PangoStrings.reanalyzeTooltip,
+                    child: ShadButton.ghost(
+                      key: const ValueKey('pango-review-reanalyze'),
+                      size: ShadButtonSize.sm,
+                      onPressed: onReanalyze,
+                      child: const Text(PangoStrings.reanalyze),
+                    ),
+                  ),
+                ),
             ],
           ),
           Center(
